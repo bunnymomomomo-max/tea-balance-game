@@ -140,6 +140,99 @@
       transform: translateY(0);
     }
 
+    /* Step Sensitivity Slider Styles (Start Panel & Corner Popover) */
+    .sens-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .sens-slider-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(92, 64, 51, 0.06);
+      padding: 5px 10px;
+      border-radius: 12px;
+    }
+
+    .sens-range {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(92, 64, 51, 0.22);
+      outline: none;
+      touch-action: pan-x;
+    }
+
+    .sens-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #5C4033;
+      border: 2px solid #FAF7F2;
+      box-shadow: 0 1px 4px rgba(44, 38, 33, 0.28);
+      cursor: pointer;
+    }
+
+    .sens-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sens-popover {
+      position: fixed;
+      top: calc(50px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      z-index: 45;
+      width: 224px;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 24px rgba(44, 38, 33, 0.14);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .sens-popover.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .sens-popover-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .sens-popover-hint {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+      opacity: 0.85;
+    }
+
     .tool-btn.off {
       color: var(--ink-muted);
       background: rgba(244, 241, 234, 0.65);
@@ -701,6 +794,22 @@
       display: none !important;
     }
 
+    @media (max-width: 420px) {
+      .corner-tools {
+        gap: 4px;
+      }
+      .tool-btn {
+        font-size: 11px;
+        padding: 5px 8px;
+      }
+      .tool-btn.icon-only {
+        padding: 5px 6px;
+      }
+      .hud-top-row {
+        padding-right: 225px;
+      }
+    }
+
     @media (max-height: 700px) {
       .start-panel {
         padding: 9px 11px;
@@ -725,6 +834,9 @@
 
   <!-- Fixed Top-Right Corner Toolbar (Both Start & Gameplay) -->
   <div class="corner-tools">
+    <button id="btnSensToggle" class="tool-btn" type="button" aria-label="計步靈敏度設定">
+      <span id="sensBtnLabel">靈敏：7</span>
+    </button>
     <button id="btnVibrate" class="tool-btn" type="button" aria-label="震動回饋開關">
       <span class="tool-dot"></span>
       <span id="vibrateLabel">震動：開</span>
@@ -748,6 +860,18 @@
       </svg>
     </button>
     <button id="btnBackMenu" class="tool-btn hidden-inline" type="button" aria-label="返回主選單">返回</button>
+  </div>
+  <div id="sensPopover" class="sens-popover" role="region" aria-label="計步靈敏度微調">
+    <div class="sens-popover-head">
+      <span>計步靈敏度</span>
+      <strong id="sensPopVal" style="color:var(--accent);">7 級</strong>
+    </div>
+    <input id="sensSliderPop" class="sens-range" type="range" min="1" max="10" step="1" value="7" style="width:100%;" />
+    <div class="sens-popover-hint">
+      <span>1 重步</span>
+      <span id="sensThresholdText">門檻 0.50</span>
+      <span>10 極輕</span>
+    </div>
   </div>
   <div id="fsToast" class="fs-toast" role="status" aria-live="polite"></div>
 
@@ -831,7 +955,7 @@
       <div class="seg-group" id="diffGroup">
         <button class="seg-btn" data-diff="easy" type="button">容易<small>50% / 底線25%</small></button>
         <button class="seg-btn active" data-diff="medium" type="button">中等<small>75% / 底線45%</small></button>
-        <button class="seg-btn" data-diff="hard" type="button">高難度<small>95% / 底線70%</small></button>
+        <button class="seg-btn" data-diff="hard" type="button">高難度（100% 水量）<small>底線 75%</small></button>
       </div>
     </div>
 
@@ -857,6 +981,15 @@
       <div class="record-pill">
         <span id="recordDiffLabel">中等難度 個人最高紀錄</span>
         <strong id="recordBestVal">0 步</strong>
+      </div>
+    </div>
+
+    <!-- Step Sensitivity Slider -->
+    <div class="sens-row">
+      <div class="config-label">靈敏</div>
+      <div class="sens-slider-wrap">
+        <input id="sensSliderMenu" class="sens-range" type="range" min="1" max="10" step="1" value="7" aria-label="計步靈敏度" />
+        <span id="sensMenuVal" class="sens-val">7 級</span>
       </div>
     </div>
 
@@ -1020,9 +1153,9 @@
       };
 
       const DIFFICULTIES = {
-        easy:   { id: 'easy',   name: '容易',   initial: 50, fail: 25, spillScale: 0.75 },
-        medium: { id: 'medium', name: '中等',   initial: 75, fail: 45, spillScale: 1.0  },
-        hard:   { id: 'hard',   name: '高難度', initial: 95, fail: 70, spillScale: 1.32 }
+        easy:   { id: 'easy',   name: '容易',   initial: 50,  fail: 25, spillScale: 0.75 },
+        medium: { id: 'medium', name: '中等',   initial: 75,  fail: 45, spillScale: 1.0  },
+        hard:   { id: 'hard',   name: '高難度', initial: 100, fail: 75, spillScale: 1.32 }
       };
 
       /* =========================================================
@@ -1031,8 +1164,23 @@
       const STORAGE_KEYS = {
         vibrate: 'zenTea_vibrate',
         sound: 'zenTea_sound',
+        stepSensitivity: 'zenTea_stepSensitivity',
         bestPrefix: 'zenTea_endlessBest_'
       };
+
+      function loadInt(key, defaultVal, min, max) {
+        try {
+          const v = parseInt(localStorage.getItem(key) || '', 10);
+          if (Number.isNaN(v)) return defaultVal;
+          return Math.max(min, Math.min(max, v));
+        } catch {
+          return defaultVal;
+        }
+      }
+
+      function saveInt(key, val) {
+        try { localStorage.setItem(key, String(val)); } catch {}
+      }
 
       function loadBool(key, defaultVal) {
         try {
@@ -1250,6 +1398,7 @@
         waterLevel: 75,
         steps: 0,
         elapsedSec: 0,
+        graceTimer: 0,
         totalSpilled: 0,
         lastSpillFeedbackMs: 0,
 
@@ -1286,8 +1435,14 @@
         droplets: [],  // { x, y, vx, vy, z, vz, size, color }
         stains: [],    // { rx, ry, r, maxR, alpha, seed, type }
 
-        // Step detection
-        gravityEst: 9.81,
+        // Step detection (3-axis High-Pass Filter + Rising-Edge Peak Detection)
+        stepSensitivity: loadInt(STORAGE_KEYS.stepSensitivity, 7, 1, 10),
+        gravityInit: false,
+        gx: 0,
+        gy: 0,
+        gz: 9.81,
+        prevMotionDelta: 0,
+        inStepPeak: false,
         lastStepMs: 0,
 
         // Endless mode disturbance
@@ -1688,6 +1843,11 @@
         updateSensorButtonUI();
       }
 
+      function getStepThreshold() {
+        // Maps sensitivity 1..10 -> threshold ~1.16 down to ~0.20 (default Level 7 => 0.50)
+        return Math.max(0.20, Number((1.27 - state.stepSensitivity * 0.11).toFixed(2)));
+      }
+
       function handleMotion(e) {
         if (state.screen !== 'playing') return;
         const acc = e.accelerationIncludingGravity;
@@ -1696,19 +1856,44 @@
         const ax = acc.x || 0;
         const ay = acc.y || 0;
         const az = acc.z || 0;
-        const mag = Math.hypot(ax, ay, az);
 
-        // Low-pass filter for gravity baseline
-        state.gravityEst = state.gravityEst * 0.90 + mag * 0.10;
-        const dyn = mag - state.gravityEst;
-
-        const now = performance.now();
-        // Peak detection with ~350ms anti-bounce cooldown
-        if (dyn > 1.45 && (now - state.lastStepMs) > 350) {
-          state.lastStepMs = now;
-          const intensity = Math.max(0.75, Math.min(1.85, dyn / 2.2));
-          triggerStep(intensity);
+        // Initialize 3-axis static gravity baseline on first sample to avoid startup spike
+        if (!state.gravityInit) {
+          state.gx = ax;
+          state.gy = ay;
+          state.gz = az;
+          state.gravityInit = true;
+          state.prevMotionDelta = 0;
+          state.inStepPeak = false;
+          return;
         }
+
+        // Low-pass filter (alpha = 0.8) isolates static gravity regardless of phone tilt
+        const alpha = 0.8;
+        state.gx = alpha * state.gx + (1 - alpha) * ax;
+        state.gy = alpha * state.gy + (1 - alpha) * ay;
+        state.gz = alpha * state.gz + (1 - alpha) * az;
+
+        // High-pass dynamic linear acceleration vector magnitude
+        const dx = ax - state.gx;
+        const dy = ay - state.gy;
+        const dz = az - state.gz;
+        const delta = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        const threshold = getStepThreshold();
+        const now = performance.now();
+
+        // Rising-edge peak detection with 300ms anti-repeat cooldown & hysteresis reset
+        if (!state.inStepPeak && delta >= threshold && state.prevMotionDelta < threshold && (now - state.lastStepMs) >= 300) {
+          state.lastStepMs = now;
+          state.inStepPeak = true;
+          const intensity = Math.max(0.70, Math.min(1.85, delta / Math.max(0.45, threshold * 2.2)));
+          triggerStep(intensity);
+        } else if (state.inStepPeak && delta < threshold * 0.70) {
+          state.inStepPeak = false;
+        }
+
+        state.prevMotionDelta = delta;
       }
 
       let sensorsBound = false;
@@ -1989,10 +2174,15 @@
         const velMag = Math.hypot(state.sloshVx, state.sloshVy);
         state.sloshEnergy = Math.max(0, state.sloshEnergy * Math.pow(0.25, dt) + velMag * dt * 0.3);
 
+        // Opening stabilization grace period (1.2s buffer so 100% full doesn't spill instantly)
+        if (state.screen === 'playing' && state.graceTimer > 0) {
+          state.graceTimer = Math.max(0, state.graceTimer - dt);
+        }
+
         // Rim collision & spillover check
-        // Higher water level => much smaller safe margin before spilling!
+        // Higher water level => tighter margin, with subtle surface-tension tolerance (0.16 at 100%)
         const waterFrac = state.waterLevel / 100;
-        const safeMargin = Math.max(0.14, 1.08 - waterFrac * 0.94);
+        const safeMargin = Math.max(0.16, 1.08 - waterFrac * 0.92);
 
         if (sloshMag > safeMargin) {
           const overflow = sloshMag - safeMargin;
@@ -2005,7 +2195,7 @@
           state.sloshVx *= 0.86;
           state.sloshVy *= 0.86;
 
-          if (state.screen === 'playing') {
+          if (state.screen === 'playing' && state.graceTimer <= 0) {
             const spillRate = overflow * 26 * diff.spillScale * dt;
             state.waterLevel = Math.max(0, state.waterLevel - spillRate);
             state.totalSpilled += spillRate;
@@ -2734,18 +2924,32 @@
         }
 
         // 7. Delicate Meniscus Surface-Tension Highlight Ring hugging liquid perimeter
+        const brimming = Math.max(0, Math.min(1, (waterFrac - 0.92) / 0.08));
         ctx.beginPath();
         ctx.arc(0, 0, restWaterR - 1.5, 0, Math.PI * 2);
-        ctx.lineWidth = 2.2;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.lineWidth = 2.2 + brimming * 1.4;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.36 + brimming * 0.24})`;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(0, 0, restWaterR - 1.2, -Math.PI * 0.92, Math.PI * 0.14);
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.4 + brimming * 1.6;
         ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.74)';
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.74 + brimming * 0.22})`;
         ctx.stroke();
+
+        // Extra convex brimming surface-tension dome glow near 100% full
+        if (brimming > 0.05) {
+          const domeGrad = ctx.createRadialGradient(0, 0, restWaterR * 0.78, 0, 0, restWaterR);
+          domeGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          domeGrad.addColorStop(0.76, `rgba(255, 255, 255, ${0.12 * brimming})`);
+          domeGrad.addColorStop(0.94, `rgba(255, 255, 255, ${0.30 * brimming})`);
+          domeGrad.addColorStop(1, `rgba(255, 255, 255, ${0.14 * brimming})`);
+          ctx.fillStyle = domeGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, restWaterR, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.restore(); // end liquid clip
         ctx.restore(); // end liquid transform
@@ -3029,6 +3233,7 @@
         state.waterLevel = diff.initial;
         state.steps = 0;
         state.elapsedSec = 0;
+        state.graceTimer = 1.2; // 1.2s opening stabilization buffer
         state.totalSpilled = 0;
         state.disturbanceLevel = 0;
         state.tremorTimer = 2.5;
@@ -3043,6 +3248,10 @@
         state.shakeAmp = 0;
         state.shakeX = 0;
         state.shakeY = 0;
+        state.gravityInit = false;
+        state.prevMotionDelta = 0;
+        state.inStepPeak = false;
+        sensPopover.classList.remove('show');
 
         if (state.sensorActive) {
           calibrateLevel();
@@ -3075,6 +3284,10 @@
         state.shakeAmp = 0;
         state.shakeX = 0;
         state.shakeY = 0;
+        state.gravityInit = false;
+        state.prevMotionDelta = 0;
+        state.inStepPeak = false;
+        sensPopover.classList.remove('show');
 
         el.resultModal.classList.remove('show');
         el.gameHud.classList.add('hidden');
@@ -3227,12 +3440,55 @@
       document.addEventListener('fullscreenchange', updateFullscreenUI);
       document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 
-      // Prevent accidental pull-to-refresh / rubber-band scroll outside start panel
+      // Prevent accidental pull-to-refresh / rubber-band scroll outside start panel & sliders
       document.addEventListener('touchmove', (e) => {
-        if (!e.target.closest('.start-panel')) {
+        if (!e.target.closest('.start-panel') && !e.target.closest('.sens-popover')) {
           e.preventDefault();
         }
       }, { passive: false });
+
+      /* Step Sensitivity Sliders (Synced Start Panel + Corner Popover + localStorage) */
+      const btnSensToggle = document.getElementById('btnSensToggle');
+      const sensBtnLabel = document.getElementById('sensBtnLabel');
+      const sensPopover = document.getElementById('sensPopover');
+      const sensSliderPop = document.getElementById('sensSliderPop');
+      const sensPopVal = document.getElementById('sensPopVal');
+      const sensThresholdText = document.getElementById('sensThresholdText');
+      const sensSliderMenu = document.getElementById('sensSliderMenu');
+      const sensMenuVal = document.getElementById('sensMenuVal');
+
+      function updateSensitivityUI() {
+        const lvl = state.stepSensitivity;
+        const th = getStepThreshold().toFixed(2);
+        sensBtnLabel.textContent = `靈敏：${lvl}`;
+        sensPopVal.textContent = `${lvl} 級`;
+        sensMenuVal.textContent = `${lvl} 級`;
+        sensThresholdText.textContent = `門檻 ${th}`;
+        sensSliderPop.value = String(lvl);
+        sensSliderMenu.value = String(lvl);
+      }
+
+      function setStepSensitivity(val) {
+        state.stepSensitivity = Math.max(1, Math.min(10, parseInt(val, 10) || 7));
+        saveInt(STORAGE_KEYS.stepSensitivity, state.stepSensitivity);
+        updateSensitivityUI();
+      }
+
+      sensSliderMenu.addEventListener('input', (e) => setStepSensitivity(e.target.value));
+      sensSliderPop.addEventListener('input', (e) => setStepSensitivity(e.target.value));
+
+      btnSensToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sensPopover.classList.toggle('show');
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (sensPopover.classList.contains('show') && !e.target.closest('#sensPopover') && !e.target.closest('#btnSensToggle')) {
+          sensPopover.classList.remove('show');
+        }
+      });
+
+      updateSensitivityUI();
 
       // Dynamically generate & mount inline manifest.json + app icon (single-file PWA)
       function mountInlineManifest() {
