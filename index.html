@@ -1,0 +1,3392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="奉茶・靜心" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#F4F1EA" />
+  <title>奉茶・靜心｜模擬端水平衡小遊戲</title>
+  <style>
+    :root {
+      --bg: #F4F1EA;
+      --ink: #2C2621;
+      --ink-muted: #6F665D;
+      --accent: #5C4033;
+      --accent-soft: rgba(92, 64, 51, 0.12);
+      --danger: #B4433A;
+      --gold: #B08438;
+      --card-bg: rgba(249, 246, 240, 0.86);
+      --card-border: rgba(92, 64, 51, 0.16);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "PingFang TC", "Noto Serif TC", "Hiragino Sans", "Microsoft JhengHei", serif;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-overflow-scrolling: auto;
+    }
+
+    /* Fullscreen Canvas locked to 100% x 100dvh (extends into notch/status bar) */
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Fixed Floating Top-Right Utility Toolbar (Always visible) */
+    .corner-tools {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      z-index: 40;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--ink);
+      font-size: 12px;
+      font-family: inherit;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 8px rgba(44, 38, 33, 0.06);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .tool-btn:active {
+      transform: scale(0.95);
+    }
+
+    .tool-btn.icon-only {
+      padding: 6px 8px;
+      justify-content: center;
+    }
+
+    .tool-btn.icon-only svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .tool-btn.fs-active {
+      background: rgba(92, 64, 51, 0.14);
+      border-color: rgba(92, 64, 51, 0.3);
+    }
+
+    .fs-toast {
+      position: fixed;
+      top: calc(54px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      z-index: 60;
+      background: rgba(44, 38, 33, 0.88);
+      color: #FAF8F5;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: 240px;
+      line-height: 1.4;
+    }
+
+    .fs-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tool-btn.off {
+      color: var(--ink-muted);
+      background: rgba(244, 241, 234, 0.65);
+    }
+
+    .tool-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #5E8C6A;
+      display: inline-block;
+    }
+
+    .tool-btn.off .tool-dot {
+      background: #B8B0A6;
+    }
+
+    /* Top-Left Title / Menu Header (Start Screen) */
+    .start-header {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      left: calc(14px + var(--safe-left));
+      z-index: 30;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .start-header.hidden {
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      margin: 3px 0 0;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--ink-muted);
+    }
+
+    /* Preview Hint Badge (Start Screen) */
+    .preview-hint {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      font-size: 11px;
+      color: var(--ink-muted);
+      background: rgba(249, 246, 240, 0.72);
+      border: 1px solid rgba(92, 64, 51, 0.1);
+      padding: 4px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: opacity 0.25s ease;
+    }
+
+    .preview-hint.hidden {
+      opacity: 0;
+    }
+
+    /* Start Screen Bottom Configuration Panel */
+    .start-panel {
+      position: fixed;
+      left: calc(10px + var(--safe-left));
+      right: calc(10px + var(--safe-right));
+      bottom: calc(28px + var(--safe-bottom));
+      max-width: 480px;
+      margin: 0 auto;
+      z-index: 30;
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 12px 14px 12px;
+      box-shadow: 0 10px 32px rgba(44, 38, 33, 0.10);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      max-height: 44dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .menu-copyright {
+      position: fixed;
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      bottom: calc(6px + var(--safe-bottom));
+      z-index: 28;
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      color: rgba(92, 64, 51, 0.46);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.25s ease;
+    }
+
+    .menu-copyright.hidden {
+      opacity: 0;
+    }
+
+    .start-panel.hidden {
+      opacity: 0;
+      transform: translateY(24px);
+      pointer-events: none;
+    }
+
+    .config-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .config-label {
+      flex: 0 0 42px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .seg-group {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      background: rgba(92, 64, 51, 0.06);
+      padding: 3px;
+      border-radius: 12px;
+    }
+
+    .seg-group.two-col {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+      line-height: 1.2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .seg-btn small {
+      font-size: 10px;
+      opacity: 0.78;
+      margin-top: 1px;
+    }
+
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: var(--ink);
+      font-weight: 600;
+      border-color: rgba(92, 64, 51, 0.16);
+      box-shadow: 0 2px 6px rgba(44, 38, 33, 0.08);
+    }
+
+    .sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-left: 50px;
+    }
+
+    .record-pill {
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 5px 10px;
+      border-radius: 10px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      appearance: none;
+      border: none;
+      background: linear-gradient(135deg, #5C4033 0%, #3E2A21 100%);
+      color: #FAF8F5;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      padding: 11px 16px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(62, 42, 33, 0.24);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-sensor {
+      appearance: none;
+      border: 1px solid rgba(92, 64, 51, 0.25);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sensor.granted {
+      background: rgba(94, 140, 106, 0.14);
+      border-color: rgba(94, 140, 106, 0.35);
+      color: #3B6646;
+    }
+
+    /* Gameplay Top HUD (Fixed, never shifts canvas) */
+    .game-hud {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      z-index: 30;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .game-hud.hidden {
+      opacity: 0;
+      transform: translateY(-12px);
+      pointer-events: none;
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 210px; /* Keep clear of top-right corner buttons */
+    }
+
+    .hud-card {
+      background: rgba(249, 246, 240, 0.76);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 7px 11px;
+      box-shadow: 0 3px 12px rgba(44, 38, 33, 0.06);
+      pointer-events: auto;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 440px;
+    }
+
+    .metric-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .metric-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-val.danger {
+      color: var(--danger);
+    }
+
+    .bar-track {
+      position: relative;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(92, 64, 51, 0.12);
+      overflow: visible;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6E9183, #4F7366);
+      transition: width 0.1s linear;
+    }
+
+    .bar-fill.water-low {
+      background: linear-gradient(90deg, #D97757, #B4433A);
+    }
+
+    .bar-fill.progress {
+      background: linear-gradient(90deg, #9C784A, #6D4C2F);
+    }
+
+    .bar-threshold {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 2px;
+      background: var(--danger);
+      border-radius: 2px;
+    }
+
+    .env-badge {
+      font-size: 10px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Gameplay Bottom Floating Controls */
+    .game-footer {
+      position: fixed;
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      bottom: calc(14px + var(--safe-bottom));
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .game-footer.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .footer-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .step-btn {
+      appearance: none;
+      border: 1px solid rgba(92, 64, 51, 0.25);
+      background: rgba(255, 252, 247, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      padding: 11px 24px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(44, 38, 33, 0.10);
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .step-btn:active {
+      transform: scale(0.94);
+      background: #EFE9DF;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .mini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .control-hint {
+      font-size: 11px;
+      color: var(--ink-muted);
+      background: rgba(244, 241, 234, 0.72);
+      padding: 3px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* Result Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(44, 38, 33, 0.36);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: #FAF7F2;
+      border: 1px solid rgba(92, 64, 51, 0.18);
+      border-radius: 22px;
+      padding: 24px 20px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(44, 38, 33, 0.22);
+      transform: scale(0.94);
+      transition: transform 0.25s ease;
+    }
+
+    .modal-overlay.show .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      margin: 0 0 6px;
+      font-size: 24px;
+      letter-spacing: 0.16em;
+      color: var(--ink);
+    }
+
+    .modal-stars {
+      font-size: 28px;
+      letter-spacing: 6px;
+      color: var(--gold);
+      margin: 6px 0 12px;
+      min-height: 34px;
+    }
+
+    .modal-stats {
+      background: rgba(92, 64, 51, 0.05);
+      border-radius: 14px;
+      padding: 12px;
+      margin: 12px 0 18px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .stat-num {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: #FFFFFF;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 11px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    .hidden-inline {
+      display: none !important;
+    }
+
+    @media (max-height: 700px) {
+      .start-panel {
+        padding: 9px 11px;
+        max-height: 46dvh;
+      }
+      .config-row {
+        margin-bottom: 6px;
+      }
+      .seg-btn {
+        padding: 4px 3px;
+        font-size: 11px;
+      }
+      .btn-primary {
+        padding: 9px 14px;
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Fixed Top-Right Corner Toolbar (Both Start & Gameplay) -->
+  <div class="corner-tools">
+    <button id="btnVibrate" class="tool-btn" type="button" aria-label="震動回饋開關">
+      <span class="tool-dot"></span>
+      <span id="vibrateLabel">震動：開</span>
+    </button>
+    <button id="btnSound" class="tool-btn" type="button" aria-label="音效開關">
+      <span class="tool-dot"></span>
+      <span id="soundLabel">音效：開</span>
+    </button>
+    <button id="btnFullscreen" class="tool-btn icon-only" type="button" aria-label="切換全螢幕" title="全螢幕">
+      <svg id="fsIconEnter" viewBox="0 0 24 24" aria-hidden="true">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+      <svg id="fsIconExit" class="hidden-inline" viewBox="0 0 24 24" aria-hidden="true">
+        <polyline points="4 14 10 14 10 20"></polyline>
+        <polyline points="20 10 14 10 14 4"></polyline>
+        <line x1="14" y1="10" x2="21" y2="3"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+    </button>
+    <button id="btnBackMenu" class="tool-btn hidden-inline" type="button" aria-label="返回主選單">返回</button>
+  </div>
+  <div id="fsToast" class="fs-toast" role="status" aria-live="polite"></div>
+
+  <!-- Start Screen Header -->
+  <header id="startHeader" class="start-header">
+    <h1 class="brand-title">奉茶・靜心</h1>
+    <p class="brand-sub">端水平衡修習</p>
+  </header>
+
+  <div id="previewHint" class="preview-hint">傾斜手機或拖曳畫面，預覽器皿立體側面</div>
+
+  <!-- Gameplay Top HUD -->
+  <section id="gameHud" class="game-hud hidden" aria-live="polite">
+    <div class="hud-top-row">
+      <div class="hud-card" style="flex:1; max-width: 240px;">
+        <div class="metric-block">
+          <div class="metric-header">
+            <span>剩餘水量</span>
+            <span id="hudWaterText" class="metric-val">75%</span>
+          </div>
+          <div class="bar-track">
+            <div id="hudWaterBar" class="bar-fill" style="width: 75%;"></div>
+            <div id="hudWaterFailMark" class="bar-threshold" style="left: 45%;" title="失敗底線"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-card hud-metrics">
+      <!-- Mode A Progress -->
+      <div id="hudModeA" class="metric-block">
+        <div class="metric-header">
+          <span>奉茶進度</span>
+          <span id="hudStepProgressText" class="metric-val">已完成 0 / 50 步</span>
+        </div>
+        <div class="bar-track">
+          <div id="hudStepBar" class="bar-fill progress" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Mode B Endless -->
+      <div id="hudModeB" class="metric-block hidden-inline">
+        <div class="metric-header">
+          <span>無盡定力</span>
+          <span id="hudEnvBadge" class="env-badge">靜風</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+          <span style="font-size:12px; color:var(--ink-muted);">步數 <strong id="hudEndlessSteps" class="metric-val">0</strong></span>
+          <span style="font-size:12px; color:var(--ink-muted);">時間 <strong id="hudEndlessTime" class="metric-val">00:00</strong></span>
+          <span style="font-size:12px; color:var(--ink-muted);">最佳 <strong id="hudEndlessBest" class="metric-val">0</strong></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Start Screen Bottom Setup Panel -->
+  <section id="startPanel" class="start-panel">
+    <!-- Step 1: Vessel -->
+    <div class="config-row">
+      <div class="config-label">器皿</div>
+      <div class="seg-group" id="vesselGroup">
+        <button class="seg-btn active" data-vessel="pottery" type="button">手工粗陶碗<small>均衡</small></button>
+        <button class="seg-btn" data-vessel="porcelain" type="button">粉彩軟陶盞<small>高靈敏</small></button>
+        <button class="seg-btn" data-vessel="bronze" type="button">古銅釉陶鉢<small>沉穩</small></button>
+      </div>
+    </div>
+
+    <!-- Step 2: Tray -->
+    <div class="config-row">
+      <div class="config-label">托盤</div>
+      <div class="seg-group" id="trayGroup">
+        <button class="seg-btn active" data-tray="walnut" type="button">胡桃木盤<small>溫潤木紋</small></button>
+        <button class="seg-btn" data-tray="slate" type="button">青石茶盤<small>粗獷石紋</small></button>
+        <button class="seg-btn" data-tray="bamboo" type="button">編織竹墊<small>交錯竹紋</small></button>
+      </div>
+    </div>
+
+    <!-- Step 3: Difficulty -->
+    <div class="config-row">
+      <div class="config-label">水量</div>
+      <div class="seg-group" id="diffGroup">
+        <button class="seg-btn" data-diff="easy" type="button">容易<small>50% / 底線25%</small></button>
+        <button class="seg-btn active" data-diff="medium" type="button">中等<small>75% / 底線45%</small></button>
+        <button class="seg-btn" data-diff="hard" type="button">高難度<small>95% / 底線70%</small></button>
+      </div>
+    </div>
+
+    <!-- Step 4: Mode -->
+    <div class="config-row">
+      <div class="config-label">模式</div>
+      <div class="seg-group two-col" id="modeGroup">
+        <button class="seg-btn active" data-mode="steps" type="button">指定步數闖關</button>
+        <button class="seg-btn" data-mode="endless" type="button">無盡定力挑戰</button>
+      </div>
+    </div>
+
+    <!-- Mode A Step Target OR Mode B Record -->
+    <div class="sub-row" id="targetStepsRow">
+      <div class="seg-group" id="targetStepsGroup">
+        <button class="seg-btn" data-steps="20" type="button">20 步</button>
+        <button class="seg-btn active" data-steps="50" type="button">50 步</button>
+        <button class="seg-btn" data-steps="100" type="button">100 步</button>
+      </div>
+    </div>
+
+    <div class="sub-row hidden-inline" id="endlessRecordRow">
+      <div class="record-pill">
+        <span id="recordDiffLabel">中等難度 個人最高紀錄</span>
+        <strong id="recordBestVal">0 步</strong>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button id="btnSensorAuth" class="btn-sensor" type="button">啟用感應器</button>
+      <button id="btnStart" class="btn-primary" type="button">開始奉茶</button>
+    </div>
+  </section>
+
+  <div id="menuCopyright" class="menu-copyright">Copyright © 2026 bunnymomomomo. All Rights Reserved.</div>
+
+  <!-- Gameplay Bottom Floating Controls -->
+  <footer id="gameFooter" class="game-footer hidden">
+    <div class="footer-controls">
+      <button id="btnCalibrate" class="mini-btn" type="button">水平校準</button>
+      <button id="btnSimStep" class="step-btn" type="button">踏出一步</button>
+    </div>
+    <div id="controlHint" class="control-hint">手持手機步行計步，或拖曳畫面＋空白鍵測試</div>
+  </footer>
+
+  <!-- End / Result Modal -->
+  <div id="resultModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div id="modalBadge" class="modal-badge">奉茶闖關</div>
+      <h2 id="modalTitle" class="modal-title">奉茶圓滿</h2>
+      <div id="modalStars" class="modal-stars">★★★</div>
+      <p id="modalDesc" style="margin:0; font-size:13px; color:var(--ink-muted); line-height:1.5;"></p>
+      <div class="modal-stats">
+        <div class="stat-cell">
+          <span class="stat-label" id="stat1Label">完成步數</span>
+          <span class="stat-num" id="stat1Val">50 步</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label" id="stat2Label">剩餘水量</span>
+          <span class="stat-num" id="stat2Val">72%</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnModalMenu" class="btn-secondary" type="button">返回茶席</button>
+        <button id="btnModalRetry" class="btn-primary" type="button" style="letter-spacing:0.1em; font-size:14px;">再奉一盞</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================
+       * 1. CONFIGURATIONS (Vessels, Trays, Difficulties)
+       * ========================================================= */
+      const TRAY_RADIUS_RATIO = 0.45; // Tray diameter = 90% of min(width, height)
+
+      const VESSELS = {
+        pottery: {
+          id: 'pottery',
+          name: '手工粗陶黏土碗',
+          rimRatio: 0.33,        // diameter = 66% of min(W, H)
+          baseTaper: 0.78,       // base radius / rim radius
+          rimThicknessRatio: 0.044, // ~4.4% of minDim (plump thick clay rim)
+          extrudeHeight: 0.21,   // 2.5D sidewall extrusion depth factor (medium)
+          curveBulge: 0.17,      // plump rounded clay bowl profile
+          bodyColor: '#A0522D',
+          bodyLight: '#C5744B',
+          bodyDark: '#6B3410',
+          bodyDeep: '#472109',
+          innerColor: '#864222',
+          innerDeep: '#4B220B',
+          rimLight: '#D48A62',
+          rimMid: '#A0522D',
+          rimDark: '#6B3410',
+          liquidColor: '#7FA087',
+          liquidDeep: '#4E6F57',
+          liquidEdge: '#B2CFB9',
+          liquidGlow: 'rgba(186, 224, 194, 0.42)',
+          sloshStiffness: 18.0,  // restoring spring
+          sloshDamping: 2.35,    // moderate damping
+          sloshSensitivity: 1.0, // tilt acceleration multiplier
+          stepImpulse: 1.0,
+          metallic: false
+        },
+        porcelain: {
+          id: 'porcelain',
+          name: '粉彩軟陶淺盞',
+          rimRatio: 0.37,        // diameter = 74% of min(W, H)
+          baseTaper: 0.72,       // shallow flared base
+          rimThicknessRatio: 0.036, // ~3.6% of minDim (frosted soft clay rim)
+          extrudeHeight: 0.125,  // shallowest sidewall
+          curveBulge: 0.12,
+          bodyColor: '#F8FAFC',
+          bodyLight: '#FFFFFF',
+          bodyDark: '#CBD5E1',
+          bodyDeep: '#9FB3C8',
+          bodyAccent: '#D8E7F3', // pastel sky-celadon dual-tone clay
+          innerColor: '#EEF4F9',
+          innerDeep: '#B9CADB',
+          rimLight: '#FFFFFF',
+          rimMid: '#F1F6FA',
+          rimDark: '#C2D1E0',
+          liquidColor: '#93C5FD',
+          liquidDeep: '#4F94E4',
+          liquidEdge: '#DBEAFE',
+          liquidGlow: 'rgba(219, 238, 255, 0.55)',
+          sloshStiffness: 12.5,  // lower restoring force -> bigger wave inertia
+          sloshDamping: 1.45,    // low damping -> sloshes easily
+          sloshSensitivity: 1.32,
+          stepImpulse: 1.25,
+          metallic: false
+        },
+        bronze: {
+          id: 'bronze',
+          name: '古銅釉陶深鉢',
+          rimRatio: 0.29,        // diameter = 58% of min(W, H)
+          baseTaper: 0.84,       // sturdy deep base
+          rimThicknessRatio: 0.041, // ~4.1% of minDim (sculpted clay rim)
+          extrudeHeight: 0.32,   // deepest sidewall
+          curveBulge: 0.11,
+          bodyColor: '#B47B38',
+          bodyLight: '#D8A45D',
+          bodyDark: '#5C3A14',
+          bodyDeep: '#3A2208',
+          innerColor: '#8B5B23',
+          innerDeep: '#3E240A',
+          rimLight: '#E1B46E',
+          rimMid: '#B47B38',
+          rimDark: '#5C3A14',
+          liquidColor: '#D97706',
+          liquidDeep: '#8A3B07',
+          liquidEdge: '#FBBF24',
+          liquidGlow: 'rgba(253, 206, 102, 0.45)',
+          sloshStiffness: 24.0,  // steadier restoring force
+          sloshDamping: 3.15,    // higher damping -> resists slosh
+          sloshSensitivity: 0.78,
+          stepImpulse: 0.82,
+          metallic: true
+        }
+      };
+
+      const TRAYS = {
+        walnut: {
+          id: 'walnut',
+          name: '胡桃木圓盤',
+          baseColor: '#3E2F26',
+          rimColor: '#544034',
+          stainType: 'walnut'
+        },
+        slate: {
+          id: 'slate',
+          name: '青石茶盤',
+          baseColor: '#475569',
+          rimColor: '#64748B',
+          stainType: 'slate'
+        },
+        bamboo: {
+          id: 'bamboo',
+          name: '編織竹墊',
+          baseColor: '#C29B61',
+          rimColor: '#5B4631',
+          stainType: 'bamboo'
+        }
+      };
+
+      const DIFFICULTIES = {
+        easy:   { id: 'easy',   name: '容易',   initial: 50, fail: 25, spillScale: 0.75 },
+        medium: { id: 'medium', name: '中等',   initial: 75, fail: 45, spillScale: 1.0  },
+        hard:   { id: 'hard',   name: '高難度', initial: 95, fail: 70, spillScale: 1.32 }
+      };
+
+      /* =========================================================
+       * 2. PERSISTENT PREFERENCES & RECORDS (localStorage)
+       * ========================================================= */
+      const STORAGE_KEYS = {
+        vibrate: 'zenTea_vibrate',
+        sound: 'zenTea_sound',
+        bestPrefix: 'zenTea_endlessBest_'
+      };
+
+      function loadBool(key, defaultVal) {
+        try {
+          const v = localStorage.getItem(key);
+          if (v === null) return defaultVal;
+          return v === '1';
+        } catch {
+          return defaultVal;
+        }
+      }
+
+      function saveBool(key, val) {
+        try { localStorage.setItem(key, val ? '1' : '0'); } catch {}
+      }
+
+      function getEndlessBest(diffId) {
+        try {
+          return parseInt(localStorage.getItem(STORAGE_KEYS.bestPrefix + diffId) || '0', 10) || 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function setEndlessBest(diffId, steps) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.bestPrefix + diffId, String(steps));
+        } catch {}
+      }
+
+      /* =========================================================
+       * 3. WEB AUDIO API PROCEDURAL SYNTHESIZER
+       * ========================================================= */
+      const audioEngine = {
+        ctx: null,
+        enabled: loadBool(STORAGE_KEYS.sound, true),
+        lastSloshSound: 0,
+        lastDropSound: 0,
+        lastBronzeSound: 0,
+
+        ensureContext() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+
+        // Soft water wave / slosh sound
+        playWaterWave(intensity = 0.5) {
+          const nowMs = performance.now();
+          if (nowMs - this.lastSloshSound < 240) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          this.lastSloshSound = nowMs;
+
+          const t = ctx.currentTime;
+          const dur = 0.28 + intensity * 0.18;
+          const bufferSize = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1);
+          }
+
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(320 + intensity * 260, t);
+          filter.frequency.exponentialRampToValueAtTime(180, t + dur);
+          filter.Q.value = 3.2;
+
+          const gain = ctx.createGain();
+          const peak = Math.min(0.12, 0.03 + intensity * 0.08);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(peak, t + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(t);
+          src.stop(t + dur + 0.02);
+        },
+
+        // Water droplet landing on tray
+        playDroplet(intensity = 0.6, trayId = 'walnut') {
+          const nowMs = performance.now();
+          if (nowMs - this.lastDropSound < 95) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          this.lastDropSound = nowMs;
+
+          const t = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+
+          const baseFreq = trayId === 'slate' ? 680 : trayId === 'bamboo' ? 820 : 540;
+          const randShift = (Math.random() - 0.5) * 140;
+          osc.frequency.setValueAtTime(baseFreq + randShift, t);
+          osc.frequency.exponentialRampToValueAtTime((baseFreq + randShift) * 1.65, t + 0.055);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.85, t + 0.11);
+
+          const peak = Math.min(0.16, 0.05 + intensity * 0.1);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(peak, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.14);
+        },
+
+        // Subtle ancient bronze rim resonance when sloshing hard
+        playBronzeResonance(intensity = 0.5) {
+          const nowMs = performance.now();
+          if (nowMs - this.lastBronzeSound < 380) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          this.lastBronzeSound = nowMs;
+
+          const t = ctx.currentTime;
+          const freqs = [412, 836, 1245];
+          freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, t);
+
+            const amp = (0.032 / (idx + 1)) * Math.min(1.2, intensity);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(amp, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.75 - idx * 0.15);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.8);
+          });
+        },
+
+        // Singing bowl (頌缽) clear resonant harmonics on victory
+        playSingingBowl() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const t = ctx.currentTime;
+          const partials = [
+            { f: 293.66, amp: 0.15, dur: 3.6 },  // D4 fundamental
+            { f: 589.2,  amp: 0.07, dur: 2.9 },  // ~2nd harmonic slight shimmer
+            { f: 884.0,  amp: 0.045, dur: 2.3 },
+            { f: 1478.0, amp: 0.025, dur: 1.6 }
+          ];
+          partials.forEach((p) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(p.f, t);
+            osc.frequency.linearRampToValueAtTime(p.f * 0.997, t + p.dur);
+
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(p.amp, t + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + p.dur + 0.05);
+          });
+        },
+
+        // Soft woodblock/step thud
+        playFootstep(strength = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const t = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(115, t);
+          osc.frequency.exponentialRampToValueAtTime(48, t + 0.09);
+
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(Math.min(0.11, 0.06 * strength), t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.12);
+        }
+      };
+
+      /* =========================================================
+       * 4. GAME STATE
+       * ========================================================= */
+      const state = {
+        screen: 'menu', // 'menu' | 'playing' | 'ended'
+        vesselId: 'pottery',
+        trayId: 'walnut',
+        diffId: 'medium',
+        mode: 'steps', // 'steps' | 'endless'
+        targetSteps: 50,
+
+        vibrateEnabled: loadBool(STORAGE_KEYS.vibrate, true),
+
+        // Gameplay metrics
+        waterLevel: 75,
+        steps: 0,
+        elapsedSec: 0,
+        totalSpilled: 0,
+        lastSpillFeedbackMs: 0,
+
+        // Tilt input (normalized -1 .. +1, where +1 is ~35 deg)
+        sensorActive: false,
+        rawBeta: 0,
+        rawGamma: 0,
+        zeroBeta: 0,
+        zeroGamma: 0,
+        dragActive: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragTiltX: 0,
+        dragTiltY: 0,
+
+        // Smoothed visual & physical tilt
+        tiltX: 0,
+        tiltY: 0,
+
+        // Liquid slosh physics (in normalized inner-radius coordinates)
+        sloshX: 0,
+        sloshY: 0,
+        sloshVx: 0,
+        sloshVy: 0,
+        sloshEnergy: 0,
+
+        // Screen shake (decays strictly back to 0)
+        shakeAmp: 0,
+        shakeX: 0,
+        shakeY: 0,
+
+        // Effects
+        ripples: [],   // { r, maxR, alpha, speed, lineW }
+        droplets: [],  // { x, y, vx, vy, z, vz, size, color }
+        stains: [],    // { rx, ry, r, maxR, alpha, seed, type }
+
+        // Step detection
+        gravityEst: 9.81,
+        lastStepMs: 0,
+
+        // Endless mode disturbance
+        disturbanceLevel: 0,
+        tremorTimer: 0,
+        tremorX: 0,
+        tremorY: 0
+      };
+
+      /* =========================================================
+       * 5. CANVAS & PROCEDURAL TEXTURE CACHE
+       * ========================================================= */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 3);
+      let centerX = viewW / 2;
+      let centerY = viewH / 2;
+      let minDim = Math.min(viewW, viewH);
+
+      const textures = {
+        washi: null,
+        walnut: null,
+        slate: null,
+        bamboo: null,
+        clayPottery: null,
+        clayPorcelain: null,
+        clayBronze: null
+      };
+
+      function buildClayTextures() {
+        const size = 256;
+
+        // 1. Handcrafted Terracotta Stoneware Grain (warm mineral speckles + micro pores)
+        {
+          const c = createOffscreen(size, size);
+          const g = c.getContext('2d');
+          for (let i = 0; i < 4200; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const r = Math.random();
+            if (r < 0.45) {
+              // Dark iron mineral fleck
+              g.fillStyle = `rgba(42, 16, 5, ${0.06 + Math.random() * 0.14})`;
+              const s = 0.8 + Math.random() * 1.6;
+              g.fillRect(x, y, s, s);
+            } else if (r < 0.78) {
+              // Warm light chamotte sand grain
+              g.fillStyle = `rgba(255, 224, 194, ${0.04 + Math.random() * 0.10})`;
+              g.fillRect(x, y, 1.1, 1.1);
+            } else {
+              // Soft clay micro-dimple
+              g.fillStyle = `rgba(82, 34, 12, ${0.05 + Math.random() * 0.08})`;
+              g.beginPath();
+              g.arc(x, y, 1.0 + Math.random() * 1.4, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+          textures.clayPottery = ctx.createPattern(c, 'repeat');
+        }
+
+        // 2. Pastel Soft Polymer Clay Grain (silky matte micro-speckle)
+        {
+          const c = createOffscreen(size, size);
+          const g = c.getContext('2d');
+          for (let i = 0; i < 3200; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const bright = Math.random() > 0.45;
+            g.fillStyle = bright
+              ? `rgba(255, 255, 255, ${0.05 + Math.random() * 0.09})`
+              : `rgba(120, 145, 170, ${0.035 + Math.random() * 0.075})`;
+            const s = 0.8 + Math.random() * 1.1;
+            g.fillRect(x, y, s, s);
+          }
+          // Tiny delicate porcelain ceramic specks
+          for (let i = 0; i < 90; i++) {
+            g.fillStyle = `rgba(100, 120, 145, ${0.06 + Math.random() * 0.08})`;
+            g.beginPath();
+            g.arc(Math.random() * size, Math.random() * size, 0.7 + Math.random() * 0.8, 0, Math.PI * 2);
+            g.fill();
+          }
+          textures.clayPorcelain = ctx.createPattern(c, 'repeat');
+        }
+
+        // 3. Antique Bronze Glazed Clay Grain (warm metallic mineral dust + patina)
+        {
+          const c = createOffscreen(size, size);
+          const g = c.getContext('2d');
+          for (let i = 0; i < 3800; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const r = Math.random();
+            if (r < 0.45) {
+              g.fillStyle = `rgba(42, 20, 4, ${0.06 + Math.random() * 0.13})`;
+              g.fillRect(x, y, 1.2, 1.2);
+            } else if (r < 0.85) {
+              g.fillStyle = `rgba(255, 224, 155, ${0.05 + Math.random() * 0.11})`;
+              g.fillRect(x, y, 1.0, 1.0);
+            } else {
+              g.fillStyle = `rgba(110, 74, 28, ${0.06 + Math.random() * 0.09})`;
+              g.beginPath();
+              g.arc(x, y, 1.2 + Math.random() * 1.2, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+          textures.clayBronze = ctx.createPattern(c, 'repeat');
+        }
+      }
+
+      function getClayPattern(vesselId) {
+        if (vesselId === 'porcelain') return textures.clayPorcelain;
+        if (vesselId === 'bronze') return textures.clayBronze;
+        return textures.clayPottery;
+      }
+
+      function getRimThicknessPx(vessel) {
+        return Math.max(8, minDim * vessel.rimThicknessRatio);
+      }
+
+      // Subtle hand-molded clay contour (gentle organic undulation while staying centered)
+      function traceOrganicCircle(cx, cy, r, amp = 0.85, seed = 0) {
+        const steps = 64;
+        for (let i = 0; i <= steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          const dr = Math.sin(a * 3 + seed) * amp + Math.cos(a * 5 - seed * 1.3) * (amp * 0.45);
+          const x = cx + Math.cos(a) * (r + dr);
+          const y = cy + Math.sin(a) * (r + dr);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+
+      function createOffscreen(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function buildWashiTexture() {
+        const size = 256;
+        const c = createOffscreen(size, size);
+        const g = c.getContext('2d');
+        g.fillStyle = '#F4F1EA';
+        g.fillRect(0, 0, size, size);
+
+        // Subtle warm paper grain
+        for (let i = 0; i < 2400; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const a = Math.random() * 0.035;
+          g.fillStyle = Math.random() > 0.5 ? `rgba(130,112,92,${a})` : `rgba(255,255,255,${a * 1.4})`;
+          g.fillRect(x, y, 1.5, 1.5);
+        }
+        // Fine organic washi fibers
+        g.lineWidth = 0.6;
+        for (let i = 0; i < 45; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const len = 8 + Math.random() * 22;
+          const ang = Math.random() * Math.PI * 2;
+          g.strokeStyle = `rgba(160, 145, 125, ${0.04 + Math.random() * 0.04})`;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(
+            x + Math.cos(ang + 0.3) * len * 0.5,
+            y + Math.sin(ang + 0.3) * len * 0.5,
+            x + Math.cos(ang) * len,
+            y + Math.sin(ang) * len
+          );
+          g.stroke();
+        }
+        textures.washi = ctx.createPattern(c, 'repeat');
+      }
+
+      function buildTrayTextures() {
+        const size = 512;
+        const half = size / 2;
+
+        // 1. Walnut Wood Tray
+        {
+          const c = createOffscreen(size, size);
+          const g = c.getContext('2d');
+          const bg = g.createRadialGradient(half * 0.8, half * 0.75, 20, half, half, half);
+          bg.addColorStop(0, '#4E3B2F');
+          bg.addColorStop(0.65, '#3E2F26');
+          bg.addColorStop(1, '#2D211A');
+          g.fillStyle = bg;
+          g.fillRect(0, 0, size, size);
+
+          // Organic flowing wood grain lines
+          for (let y = -40; y < size + 40; y += 4.5) {
+            g.beginPath();
+            const dark = (Math.sin(y * 0.09) + 1) * 0.5;
+            g.strokeStyle = dark > 0.5
+              ? `rgba(26, 17, 12, ${0.12 + dark * 0.14})`
+              : `rgba(110, 82, 62, ${0.08 + (1 - dark) * 0.1})`;
+            g.lineWidth = 1.4 + Math.random() * 1.6;
+            for (let x = 0; x <= size; x += 16) {
+              const wave = Math.sin(x * 0.011 + y * 0.018) * 14 + Math.cos(x * 0.025) * 4;
+              if (x === 0) g.moveTo(x, y + wave);
+              else g.lineTo(x, y + wave);
+            }
+            g.stroke();
+          }
+
+          // Subtle concentric wood ring knot hint
+          for (let r = 30; r < 240; r += 18) {
+            g.strokeStyle = 'rgba(20, 12, 8, 0.05)';
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.ellipse(half * 1.15, half * 0.88, r * 1.4, r * 0.42, -0.22, 0, Math.PI * 2);
+            g.stroke();
+          }
+          textures.walnut = c;
+        }
+
+        // 2. Bluestone Slate Tray
+        {
+          const c = createOffscreen(size, size);
+          const g = c.getContext('2d');
+          const bg = g.createRadialGradient(half * 0.78, half * 0.72, 20, half, half, half);
+          bg.addColorStop(0, '#58677C');
+          bg.addColorStop(0.65, '#475569');
+          bg.addColorStop(1, '#334155');
+          g.fillStyle = bg;
+          g.fillRect(0, 0, size, size);
+
+          // Mineral mottling patches
+          for (let i = 0; i < 90; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const r = 12 + Math.random() * 44;
+            const grd = g.createRadialGradient(x, y, 2, x, y, r);
+            const lighter = Math.random() > 0.5;
+            grd.addColorStop(0, lighter ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.10)');
+            grd.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = grd;
+            g.beginPath();
+            g.arc(x, y, r, 0, Math.PI * 2);
+            g.fill();
+          }
+
+          // Fine mineral speckles
+          for (let i = 0; i < 3200; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const bright = Math.random() > 0.65;
+            g.fillStyle = bright
+              ? `rgba(226, 232, 240, ${Math.random() * 0.14})`
+              : `rgba(15, 23, 42, ${Math.random() * 0.18})`;
+            g.fillRect(x, y, 1.4, 1.4);
+          }
+
+          // Natural slate fissure lines
+          for (let i = 0; i < 8; i++) {
+            let x = Math.random() * size;
+            let y = Math.random() * size;
+            let ang = Math.random() * Math.PI * 2;
+            g.beginPath();
+            g.moveTo(x, y);
+            for (let s = 0; s < 14; s++) {
+              ang += (Math.random() - 0.5) * 0.45;
+              x += Math.cos(ang) * 18;
+              y += Math.sin(ang) * 18;
+              g.lineTo(x, y);
+            }
+            g.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+            g.lineWidth = 1.1;
+            g.stroke();
+          }
+          textures.slate = c;
+        }
+
+        // 3. Woven Bamboo Mat
+        {
+          const c = createOffscreen(size, size);
+          const g = c.getContext('2d');
+          g.fillStyle = '#B88F54';
+          g.fillRect(0, 0, size, size);
+
+          const strip = 16;
+          for (let row = 0; row < size / strip; row++) {
+            for (let col = 0; col < size / strip; col++) {
+              const x = col * strip;
+              const y = row * strip;
+              const isHoriz = (row + col) % 2 === 0;
+
+              if (isHoriz) {
+                const grd = g.createLinearGradient(x, y, x, y + strip);
+                grd.addColorStop(0, '#9E7840');
+                grd.addColorStop(0.25, '#D2AE72');
+                grd.addColorStop(0.55, '#C29B61');
+                grd.addColorStop(1, '#8F6A34');
+                g.fillStyle = grd;
+                g.fillRect(x, y + 0.5, strip, strip - 1);
+
+                // Subtle fiber lines along horizontal strip
+                g.strokeStyle = 'rgba(92, 64, 30, 0.16)';
+                g.lineWidth = 0.7;
+                g.beginPath();
+                g.moveTo(x, y + strip * 0.35);
+                g.lineTo(x + strip, y + strip * 0.35);
+                g.moveTo(x, y + strip * 0.7);
+                g.lineTo(x + strip, y + strip * 0.7);
+                g.stroke();
+              } else {
+                const grd = g.createLinearGradient(x, y, x + strip, y);
+                grd.addColorStop(0, '#98723B');
+                grd.addColorStop(0.28, '#CDA66A');
+                grd.addColorStop(0.55, '#BC9459');
+                grd.addColorStop(1, '#896430');
+                g.fillStyle = grd;
+                g.fillRect(x + 0.5, y, strip - 1, strip);
+
+                g.strokeStyle = 'rgba(92, 64, 30, 0.16)';
+                g.lineWidth = 0.7;
+                g.beginPath();
+                g.moveTo(x + strip * 0.35, y);
+                g.lineTo(x + strip * 0.35, y + strip);
+                g.moveTo(x + strip * 0.7, y);
+                g.lineTo(x + strip * 0.7, y + strip);
+                g.stroke();
+              }
+
+              // Weave overlap shadow
+              g.fillStyle = 'rgba(58, 38, 16, 0.18)';
+              if (isHoriz) {
+                g.fillRect(x, y, 2.2, strip);
+                g.fillRect(x + strip - 2.2, y, 2.2, strip);
+              } else {
+                g.fillRect(x, y, strip, 2.2);
+                g.fillRect(x, y + strip - 2.2, strip, 2.2);
+              }
+            }
+          }
+          textures.bamboo = c;
+        }
+      }
+
+      function resizeCanvas() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        canvas.style.width = viewW + 'px';
+        canvas.style.height = viewH + 'px';
+
+        // Strictly locked geometric center
+        centerX = viewW / 2;
+        centerY = viewH / 2;
+        minDim = Math.min(viewW, viewH);
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas, { passive: true });
+      window.addEventListener('orientationchange', () => {
+        setTimeout(resizeCanvas, 80);
+      }, { passive: true });
+
+      /* =========================================================
+       * 6. SENSORS (DeviceOrientation + DeviceMotion) & FALLBACK
+       * ========================================================= */
+      function handleOrientation(e) {
+        if (e.beta === null && e.gamma === null) return;
+        state.sensorActive = true;
+
+        let beta = e.beta || 0;   // front-back (-180..180)
+        let gamma = e.gamma || 0; // left-right (-90..90)
+
+        // Adjust for landscape orientation if rotated
+        const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
+          ? screen.orientation.angle
+          : (window.orientation || 0);
+
+        if (angle === 90) {
+          const tmp = beta;
+          beta = -gamma;
+          gamma = tmp;
+        } else if (angle === -90 || angle === 270) {
+          const tmp = beta;
+          beta = gamma;
+          gamma = -tmp;
+        } else if (angle === 180) {
+          beta = -beta;
+          gamma = -gamma;
+        }
+
+        state.rawBeta = beta;
+        state.rawGamma = gamma;
+        updateSensorButtonUI();
+      }
+
+      function handleMotion(e) {
+        if (state.screen !== 'playing') return;
+        const acc = e.accelerationIncludingGravity;
+        if (!acc || (acc.x === null && acc.y === null && acc.z === null)) return;
+
+        const ax = acc.x || 0;
+        const ay = acc.y || 0;
+        const az = acc.z || 0;
+        const mag = Math.hypot(ax, ay, az);
+
+        // Low-pass filter for gravity baseline
+        state.gravityEst = state.gravityEst * 0.90 + mag * 0.10;
+        const dyn = mag - state.gravityEst;
+
+        const now = performance.now();
+        // Peak detection with ~350ms anti-bounce cooldown
+        if (dyn > 1.45 && (now - state.lastStepMs) > 350) {
+          state.lastStepMs = now;
+          const intensity = Math.max(0.75, Math.min(1.85, dyn / 2.2));
+          triggerStep(intensity);
+        }
+      }
+
+      let sensorsBound = false;
+      function bindSensors() {
+        if (sensorsBound) return;
+        sensorsBound = true;
+        window.addEventListener('deviceorientation', handleOrientation, true);
+        window.addEventListener('devicemotion', handleMotion, true);
+      }
+
+      async function requestSensorPermissions() {
+        audioEngine.ensureContext();
+        let granted = false;
+
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res === 'granted') granted = true;
+          } else {
+            granted = true;
+          }
+
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            const resM = await DeviceMotionEvent.requestPermission();
+            if (resM === 'granted') granted = true;
+          }
+        } catch (err) {
+          console.warn('Sensor permission error:', err);
+        }
+
+        if (granted) {
+          bindSensors();
+          // Recalibrate to current comfortable holding angle shortly after binding
+          setTimeout(calibrateLevel, 180);
+          updateSensorButtonUI(true);
+        } else {
+          alert('未取得感應器授權，您仍可使用手指拖曳畫面與下方按鈕進行模擬遊玩。');
+        }
+      }
+
+      function calibrateLevel() {
+        state.zeroBeta = state.rawBeta;
+        state.zeroGamma = state.rawGamma;
+      }
+
+      // Pointer drag fallback (works on desktop & mobile preview)
+      canvas.addEventListener('pointerdown', (e) => {
+        audioEngine.ensureContext();
+        state.dragActive = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!state.dragActive) return;
+        const maxDrag = Math.max(90, minDim * 0.28);
+        const dx = (e.clientX - state.dragStartX) / maxDrag;
+        const dy = (e.clientY - state.dragStartY) / maxDrag;
+        const mag = Math.hypot(dx, dy);
+        if (mag > 1) {
+          state.dragTiltX = dx / mag;
+          state.dragTiltY = dy / mag;
+        } else {
+          state.dragTiltX = dx;
+          state.dragTiltY = dy;
+        }
+      });
+
+      function endDrag() {
+        state.dragActive = false;
+      }
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // Keyboard Spacebar step simulation
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !e.repeat && state.screen === 'playing') {
+          e.preventDefault();
+          audioEngine.ensureContext();
+          triggerStep(1.0);
+        }
+      });
+
+      /* =========================================================
+       * 7. CORE GAMEPLAY & PHYSICS
+       * ========================================================= */
+      function triggerStep(intensity = 1.0) {
+        if (state.screen !== 'playing') return;
+        const vessel = VESSELS[state.vesselId];
+
+        state.steps += 1;
+        audioEngine.playFootstep(intensity);
+
+        // Concentric ripples radiating from center (stroke width scaled to minDim)
+        const rippleUnit = Math.max(1.1, minDim * 0.0052);
+        state.ripples.push({
+          r: 0.04,
+          maxR: 0.98,
+          alpha: Math.min(0.85, 0.48 * intensity),
+          speed: 0.72 + intensity * 0.25,
+          lineW: rippleUnit * (0.95 + intensity * 0.42)
+        });
+        state.ripples.push({
+          r: 0.01,
+          maxR: 0.88,
+          alpha: Math.min(0.6, 0.32 * intensity),
+          speed: 0.52 + intensity * 0.18,
+          lineW: rippleUnit * 0.68
+        });
+
+        // Upward footstep shock amplifies current slosh & adds subtle directional kick
+        const kickAngle = Math.atan2(state.tiltY + (Math.random() - 0.5) * 0.35, state.tiltX + (Math.random() - 0.5) * 0.35);
+        const kickMag = (0.55 + Math.hypot(state.tiltX, state.tiltY) * 1.15) * intensity * vessel.stepImpulse;
+        state.sloshVx += Math.cos(kickAngle) * kickMag;
+        state.sloshVy += Math.sin(kickAngle) * kickMag;
+        state.sloshEnergy = Math.min(1.8, state.sloshEnergy + 0.55 * intensity);
+
+        if (state.sloshEnergy > 0.4) {
+          audioEngine.playWaterWave(Math.min(1, state.sloshEnergy * 0.6));
+        }
+
+        // Check Mode A completion
+        if (state.mode === 'steps' && state.steps >= state.targetSteps) {
+          endGame(true);
+        }
+
+        updateHUD();
+      }
+
+      function triggerSpillFeedback(spillAmount, spillAngle, rimRadius, rimX, rimY) {
+        const vessel = VESSELS[state.vesselId];
+        const tray = TRAYS[state.trayId];
+        const intensity = Math.min(1.0, spillAmount * 1.4);
+
+        // Spawn 1-3 flying water droplets (proportionally scaled to minDim)
+        const scaleUnit = minDim / 390;
+        const count = spillAmount > 0.45 ? 3 : spillAmount > 0.2 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const ang = spillAngle + (Math.random() - 0.5) * 0.48;
+          const speed = (60 + Math.random() * 88) * scaleUnit * (0.7 + intensity * 0.6);
+          state.droplets.push({
+            x: rimX + Math.cos(ang) * rimRadius * 0.96,
+            y: rimY + Math.sin(ang) * rimRadius * 0.96,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            z: (18 + Math.random() * 14) * scaleUnit,
+            vz: (45 + Math.random() * 45) * scaleUnit,
+            size: (2.8 + Math.random() * 2.8) * scaleUnit,
+            color: vessel.liquidColor,
+            trayType: tray.stainType
+          });
+        }
+
+        const now = performance.now();
+        if (now - state.lastSpillFeedbackMs > 135) {
+          state.lastSpillFeedbackMs = now;
+
+          // Sound
+          audioEngine.playDroplet(intensity, state.trayId);
+          if (vessel.metallic) {
+            audioEngine.playBronzeResonance(intensity);
+          }
+
+          // Dual Haptic & Visual Shake Feedback (only when vibrateEnabled is ON)
+          if (state.vibrateEnabled) {
+            const vibMs = Math.round(50 + intensity * 100); // 50ms to 150ms
+            try {
+              if (navigator && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(vibMs);
+              }
+            } catch {}
+
+            // Subtle visual screen shake
+            state.shakeAmp = Math.min(6.5, Math.max(state.shakeAmp, 2.2 + intensity * 3.8));
+          }
+        }
+      }
+
+      function addTrayStain(worldX, worldY, size, trayType) {
+        const trayR = minDim * TRAY_RADIUS_RATIO;
+        const rx = (worldX - centerX) / trayR;
+        const ry = (worldY - centerY) / trayR;
+        if (Math.hypot(rx, ry) > 0.93) return; // landed outside tray
+
+        state.stains.push({
+          rx,
+          ry,
+          r: size * 0.6,
+          maxR: size * (trayType === 'slate' ? 3.2 : trayType === 'walnut' ? 2.4 : 1.55),
+          alpha: trayType === 'bamboo' ? 0.85 : 0.62,
+          seed: Math.random() * Math.PI * 2,
+          type: trayType
+        });
+
+        if (state.stains.length > 65) {
+          state.stains.shift();
+        }
+      }
+
+      function updatePhysics(dt, timeSec) {
+        const vessel = VESSELS[state.vesselId];
+        const diff = DIFFICULTIES[state.diffId];
+
+        // 1. Target tilt from Sensor or Drag
+        let targetTx = 0;
+        let targetTy = 0;
+
+        if (state.dragActive) {
+          targetTx = state.dragTiltX;
+          targetTy = state.dragTiltY;
+        } else if (state.sensorActive) {
+          const relGamma = state.rawGamma - state.zeroGamma;
+          const relBeta = state.rawBeta - state.zeroBeta;
+          // Map ±35 degrees to ±1.0
+          targetTx = Math.max(-1, Math.min(1, relGamma / 35));
+          targetTy = Math.max(-1, Math.min(1, relBeta / 35));
+        } else {
+          // Smoothly return drag tilt to 0 when released
+          state.dragTiltX *= Math.pow(0.04, dt);
+          state.dragTiltY *= Math.pow(0.04, dt);
+          targetTx = state.dragTiltX;
+          targetTy = state.dragTiltY;
+        }
+
+        // Smooth tilt response
+        const smooth = 1 - Math.exp(-14 * dt);
+        state.tiltX += (targetTx - state.tiltX) * smooth;
+        state.tiltY += (targetTy - state.tiltY) * smooth;
+
+        // 2. Endless Mode ambient disturbance (breeze + subtle floor vibration)
+        let disturbX = 0;
+        let disturbY = 0;
+        if (state.screen === 'playing' && state.mode === 'endless') {
+          state.elapsedSec += dt;
+          state.disturbanceLevel = Math.min(1.0, state.steps * 0.011 + state.elapsedSec * 0.0055);
+
+          // Continuous layered breeze waves
+          const breezeAmp = state.disturbanceLevel * 0.28;
+          disturbX = (Math.sin(timeSec * 1.15) * 0.65 + Math.cos(timeSec * 2.3) * 0.35) * breezeAmp;
+          disturbY = (Math.cos(timeSec * 0.92) * 0.65 + Math.sin(timeSec * 1.95) * 0.35) * breezeAmp;
+
+          // Occasional micro-tremor
+          state.tremorTimer -= dt;
+          if (state.tremorTimer <= 0 && state.disturbanceLevel > 0.18) {
+            state.tremorTimer = Math.max(1.4, 4.2 - state.disturbanceLevel * 2.4) + Math.random() * 1.5;
+            const ang = Math.random() * Math.PI * 2;
+            const p = state.disturbanceLevel * 0.45;
+            state.tremorX = Math.cos(ang) * p;
+            state.tremorY = Math.sin(ang) * p;
+            state.ripples.push({
+              r: 0.1,
+              maxR: 0.92,
+              alpha: 0.25 + state.disturbanceLevel * 0.2,
+              speed: 0.65,
+              lineW: 1.0
+            });
+          }
+          state.tremorX *= Math.pow(0.08, dt);
+          state.tremorY *= Math.pow(0.08, dt);
+          disturbX += state.tremorX;
+          disturbY += state.tremorY;
+        }
+
+        // 3. Spring-damper liquid slosh simulation
+        const driveX = (state.tiltX + disturbX) * 1.15 * vessel.sloshSensitivity;
+        const driveY = (state.tiltY + disturbY) * 1.15 * vessel.sloshSensitivity;
+
+        const ax = (driveX - state.sloshX) * vessel.sloshStiffness - state.sloshVx * vessel.sloshDamping;
+        const ay = (driveY - state.sloshY) * vessel.sloshStiffness - state.sloshVy * vessel.sloshDamping;
+
+        state.sloshVx += ax * dt;
+        state.sloshVy += ay * dt;
+        state.sloshX += state.sloshVx * dt;
+        state.sloshY += state.sloshVy * dt;
+
+        const sloshMag = Math.hypot(state.sloshX, state.sloshY);
+        const velMag = Math.hypot(state.sloshVx, state.sloshVy);
+        state.sloshEnergy = Math.max(0, state.sloshEnergy * Math.pow(0.25, dt) + velMag * dt * 0.3);
+
+        // Rim collision & spillover check
+        // Higher water level => much smaller safe margin before spilling!
+        const waterFrac = state.waterLevel / 100;
+        const safeMargin = Math.max(0.14, 1.08 - waterFrac * 0.94);
+
+        if (sloshMag > safeMargin) {
+          const overflow = sloshMag - safeMargin;
+          const spillAng = Math.atan2(state.sloshY, state.sloshX);
+
+          // Softly clamp slosh inside rim wall while dissipating energy
+          const clampedMag = safeMargin + overflow * 0.35;
+          state.sloshX = Math.cos(spillAng) * clampedMag;
+          state.sloshY = Math.sin(spillAng) * clampedMag;
+          state.sloshVx *= 0.86;
+          state.sloshVy *= 0.86;
+
+          if (state.screen === 'playing') {
+            const spillRate = overflow * 26 * diff.spillScale * dt;
+            state.waterLevel = Math.max(0, state.waterLevel - spillRate);
+            state.totalSpilled += spillRate;
+
+            const rimR = minDim * vessel.rimRatio;
+            const extrudePx = rimR * vessel.extrudeHeight * 1.95;
+            const rimX = centerX + state.tiltX * extrudePx * 0.68;
+            const rimY = centerY + state.tiltY * extrudePx * 0.68;
+
+            triggerSpillFeedback(overflow, spillAng, rimR, rimX, rimY);
+
+            if (state.waterLevel <= diff.fail) {
+              state.waterLevel = diff.fail;
+              endGame(false);
+            }
+          } else {
+            // In menu preview, allow subtle bronze ring & wave feel without draining water
+            if (vessel.metallic && overflow > 0.18) {
+              audioEngine.playBronzeResonance(0.35);
+            }
+          }
+        }
+
+        // 4. Update concentric ripples
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          const rp = state.ripples[i];
+          rp.r += rp.speed * dt;
+          rp.alpha *= Math.pow(0.24, dt);
+          if (rp.r >= rp.maxR || rp.alpha < 0.015) {
+            state.ripples.splice(i, 1);
+          }
+        }
+
+        // 5. Update flying droplets
+        for (let i = state.droplets.length - 1; i >= 0; i--) {
+          const d = state.droplets[i];
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.vz -= 290 * dt; // gravity
+          d.z += d.vz * dt;
+          if (d.z <= 0) {
+            addTrayStain(d.x, d.y, d.size, d.trayType);
+            state.droplets.splice(i, 1);
+          }
+        }
+
+        // 6. Update tray stains (spread slightly upon landing)
+        for (let i = 0; i < state.stains.length; i++) {
+          const st = state.stains[i];
+          if (st.r < st.maxR) {
+            st.r += (st.maxR - st.r) * Math.min(1, dt * 6.5);
+          }
+        }
+
+        // 7. Update Screen Shake (strictly returns to 0,0)
+        if (state.shakeAmp > 0.05 && state.vibrateEnabled) {
+          const ang = Math.random() * Math.PI * 2;
+          state.shakeX = Math.cos(ang) * state.shakeAmp;
+          state.shakeY = Math.sin(ang) * state.shakeAmp;
+          state.shakeAmp *= Math.pow(0.0012, dt);
+        } else {
+          state.shakeAmp = 0;
+          state.shakeX = 0;
+          state.shakeY = 0;
+        }
+      }
+
+      /* =========================================================
+       * 8. 2.5D PARALLAX EXTRUSION RENDERER
+       * ========================================================= */
+      function render(timeSec) {
+        const vessel = VESSELS[state.vesselId];
+        const tray = TRAYS[state.trayId];
+
+        // 1. Background: Warm Washi Paper (#F4F1EA)
+        if (textures.washi) {
+          ctx.fillStyle = textures.washi;
+          ctx.fillRect(0, 0, viewW, viewH);
+        } else {
+          ctx.fillStyle = '#F4F1EA';
+          ctx.fillRect(0, 0, viewW, viewH);
+        }
+
+        // Subtle radial vignette for Zen tea-mat depth
+        const bgVig = ctx.createRadialGradient(centerX, centerY, minDim * 0.2, centerX, centerY, Math.max(viewW, viewH) * 0.72);
+        bgVig.addColorStop(0, 'rgba(255, 253, 248, 0.25)');
+        bgVig.addColorStop(1, 'rgba(135, 118, 96, 0.14)');
+        ctx.fillStyle = bgVig;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Apply screen shake offset (strictly 0 when resting or vibration off)
+        ctx.save();
+        ctx.translate(state.shakeX, state.shakeY);
+
+        const trayR = minDim * TRAY_RADIUS_RATIO;
+        const rimR = minDim * vessel.rimRatio;
+        const baseR = rimR * vessel.baseTaper;
+
+        // 2. Draw Tray strictly centered at (centerX, centerY)
+        drawTray(tray, centerX, centerY, trayR);
+
+        // 3. Draw Tray Water Stains
+        drawStains(centerX, centerY, trayR);
+
+        // 4. Compute 2.5D Parallax Extrusion Geometry
+        // When level (tiltX=0, tiltY=0): base and rim are perfectly concentric at (centerX, centerY).
+        // When tilted: top rim shifts along tilt direction, exposing outer sidewall.
+        const maxExtrudePx = rimR * vessel.extrudeHeight * 1.95;
+        const offsetX = state.tiltX * maxExtrudePx;
+        const offsetY = state.tiltY * maxExtrudePx;
+
+        const baseX = centerX - offsetX * 0.32;
+        const baseY = centerY - offsetY * 0.32;
+        const rimX  = centerX + offsetX * 0.68;
+        const rimY  = centerY + offsetY * 0.68;
+
+        // 5. Cast Shadow on Tray (shifts opposite to tilt direction!)
+        drawVesselShadow(baseX, baseY, baseR, rimR, state.tiltX, state.tiltY, vessel.extrudeHeight);
+
+        // 6. 2.5D Exterior Vessel Sidewall (smooth tangent extrusion + material texture)
+        drawVesselSidewall(vessel, baseX, baseY, baseR, rimX, rimY, rimR);
+
+        // 7. Vessel Interior Cavity, Dynamic Water Surface, Ripples & Caustics
+        drawVesselInteriorAndWater(vessel, baseX, baseY, baseR, rimX, rimY, rimR, timeSec);
+
+        // 8. Solid Top Rim Lip
+        drawVesselRim(vessel, rimX, rimY, rimR);
+
+        // 9. Airborne Splashing Droplets
+        drawDroplets();
+
+        ctx.restore();
+      }
+
+      function drawTray(tray, cx, cy, r) {
+        // 1. Multi-layered Soft Drop Shadows cast onto Washi Paper
+        // Wide diffused ambient shadow (offset down-right from top-left key light)
+        ctx.save();
+        const wideS = ctx.createRadialGradient(cx + 8, cy + 16, r * 0.72, cx + 8, cy + 16, r * 1.12);
+        wideS.addColorStop(0, 'rgba(46, 33, 22, 0.22)');
+        wideS.addColorStop(0.68, 'rgba(46, 33, 22, 0.12)');
+        wideS.addColorStop(1, 'rgba(46, 33, 22, 0)');
+        ctx.fillStyle = wideS;
+        ctx.beginPath();
+        ctx.arc(cx + 8, cy + 16, r * 1.12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tight grounded contact occlusion directly beneath tray rim
+        const tightS = ctx.createRadialGradient(cx + 2, cy + 5, r * 0.88, cx + 2, cy + 5, r * 1.03);
+        tightS.addColorStop(0, 'rgba(30, 20, 13, 0.34)');
+        tightS.addColorStop(0.82, 'rgba(30, 20, 13, 0.16)');
+        tightS.addColorStop(1, 'rgba(30, 20, 13, 0)');
+        ctx.fillStyle = tightS;
+        ctx.beginPath();
+        ctx.arc(cx + 2, cy + 5, r * 1.03, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Main Sculpted Tray Body (clipped to outer radius)
+        const rimW = Math.max(8, minDim * 0.032);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+
+        const tex = textures[tray.id];
+        if (tex) {
+          ctx.drawImage(tex, cx - r, cy - r, r * 2, r * 2);
+        } else {
+          ctx.fillStyle = tray.baseColor;
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+
+        // Soft studio top-left diffused lighting across tray well
+        const wellLight = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.05, cx, cy, r);
+        wellLight.addColorStop(0, 'rgba(255, 250, 240, 0.10)');
+        wellLight.addColorStop(0.65, 'rgba(0, 0, 0, 0)');
+        wellLight.addColorStop(1, 'rgba(12, 8, 5, 0.26)');
+        ctx.fillStyle = wellLight;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        // Inner recessed dish bevel shadow (cast by raised rim into tray well)
+        const innerWellR = r - rimW;
+        const recessAO = ctx.createRadialGradient(cx + 4, cy + 5, innerWellR * 0.82, cx, cy, innerWellR + 2);
+        recessAO.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        recessAO.addColorStop(0.75, 'rgba(12, 8, 5, 0.08)');
+        recessAO.addColorStop(0.96, 'rgba(12, 8, 5, 0.34)');
+        recessAO.addColorStop(1, 'rgba(12, 8, 5, 0.48)');
+        ctx.fillStyle = recessAO;
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerWellR + 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 3. Sculpted 3D Raised Relief Rim with Bevel Highlight & Outer Roll-off
+        ctx.save();
+        const midRimR = r - rimW * 0.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, midRimR, 0, Math.PI * 2);
+        ctx.lineWidth = rimW;
+
+        const rimGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+        if (tray.id === 'walnut') {
+          rimGrad.addColorStop(0, '#785B48');
+          rimGrad.addColorStop(0.32, '#574133');
+          rimGrad.addColorStop(0.70, '#3D2D23');
+          rimGrad.addColorStop(1, '#231812');
+        } else if (tray.id === 'slate') {
+          rimGrad.addColorStop(0, '#8B9CB2');
+          rimGrad.addColorStop(0.35, '#5D6E84');
+          rimGrad.addColorStop(0.72, '#3E4C5E');
+          rimGrad.addColorStop(1, '#1E293B');
+        } else {
+          // Bamboo woven padded cloth binding rim
+          rimGrad.addColorStop(0, '#7A5D42');
+          rimGrad.addColorStop(0.38, '#5C442E');
+          rimGrad.addColorStop(0.75, '#43301F');
+          rimGrad.addColorStop(1, '#2B1D12');
+        }
+        ctx.strokeStyle = rimGrad;
+        ctx.stroke();
+
+        // Soft plush rounded bevel highlight along top-left ridge of tray rim
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - rimW * 0.36, -Math.PI * 0.92, Math.PI * 0.16);
+        ctx.lineWidth = Math.max(2, rimW * 0.24);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = tray.id === 'slate'
+          ? 'rgba(226, 236, 248, 0.34)'
+          : 'rgba(255, 240, 218, 0.28)';
+        ctx.stroke();
+
+        // Inner bevel lip rim transition (warm bounce light on bottom-right inner slope)
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerWellR, Math.PI * 0.08, Math.PI * 0.92);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = tray.id === 'slate'
+          ? 'rgba(203, 213, 225, 0.26)'
+          : 'rgba(255, 232, 200, 0.20)';
+        ctx.stroke();
+
+        // Bamboo decorative hand-stitched trim
+        if (tray.id === 'bamboo') {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - rimW * 0.72, 0, Math.PI * 2);
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = 'rgba(242, 218, 178, 0.45)';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+
+      function drawStains(cx, cy, trayR) {
+        if (state.stains.length === 0) return;
+        const rimW = Math.max(8, minDim * 0.032);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, trayR - rimW, 0, Math.PI * 2);
+        ctx.clip();
+
+        for (let i = 0; i < state.stains.length; i++) {
+          const st = state.stains[i];
+          const x = cx + st.rx * trayR;
+          const y = cy + st.ry * trayR;
+
+          if (st.type === 'walnut') {
+            // Dark glossy wet stain on walnut wood
+            const g = ctx.createRadialGradient(x, y, st.r * 0.1, x, y, st.r);
+            g.addColorStop(0, `rgba(18, 11, 7, ${st.alpha * 0.65})`);
+            g.addColorStop(0.75, `rgba(22, 14, 9, ${st.alpha * 0.48})`);
+            g.addColorStop(1, 'rgba(22, 14, 9, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(x, y, st.r * 1.1, st.r * 0.9, st.seed, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Subtle wet sheen highlight
+            ctx.fillStyle = `rgba(255, 245, 230, ${st.alpha * 0.28})`;
+            ctx.beginPath();
+            ctx.arc(x - st.r * 0.25, y - st.r * 0.25, st.r * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (st.type === 'slate') {
+            // Absorbed spreading dark slate spot
+            const g = ctx.createRadialGradient(x, y, st.r * 0.2, x, y, st.r);
+            g.addColorStop(0, `rgba(15, 23, 42, ${st.alpha * 0.72})`);
+            g.addColorStop(0.68, `rgba(22, 32, 48, ${st.alpha * 0.55})`);
+            g.addColorStop(1, 'rgba(30, 41, 59, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(x, y, st.r * 1.18, st.r * 0.92, st.seed, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Bamboo: slight damp crease + 3D sparkling reflective water bead
+            ctx.fillStyle = `rgba(82, 54, 22, ${st.alpha * 0.30})`;
+            ctx.beginPath();
+            ctx.arc(x, y, st.r * 1.35, 0, Math.PI * 2);
+            ctx.fill();
+
+            const bead = ctx.createRadialGradient(x - st.r * 0.25, y - st.r * 0.25, 0.5, x, y, st.r * 0.78);
+            bead.addColorStop(0, `rgba(255, 255, 255, ${st.alpha * 0.92})`);
+            bead.addColorStop(0.45, `rgba(215, 242, 255, ${st.alpha * 0.45})`);
+            bead.addColorStop(1, `rgba(65, 44, 18, ${st.alpha * 0.35})`);
+            ctx.fillStyle = bead;
+            ctx.beginPath();
+            ctx.arc(x, y, st.r * 0.75, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawVesselShadow(bx, by, baseR, rimR, tx, ty, heightFactor) {
+        const tiltMag = Math.hypot(tx, ty);
+
+        // Layer 1: Directional Cast Shadow (shifts & elongates opposite to tilt direction)
+        const shiftDist = rimR * (0.14 + heightFactor * 0.95) * tiltMag;
+        const shiftX = -tx * shiftDist + 6;
+        const shiftY = -ty * shiftDist + 10;
+
+        const sx = bx + shiftX;
+        const sy = by + shiftY;
+        const stretch = 1 + tiltMag * heightFactor * 0.68;
+        const angle = Math.atan2(shiftY, shiftX);
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(angle);
+        const rx = baseR * 1.10 * stretch;
+        const ry = baseR * 1.07;
+
+        const castGrad = ctx.createRadialGradient(0, 0, baseR * 0.32, 0, 0, rx);
+        castGrad.addColorStop(0, 'rgba(18, 11, 6, 0.36)');
+        castGrad.addColorStop(0.58, 'rgba(18, 11, 6, 0.20)');
+        castGrad.addColorStop(1, 'rgba(18, 11, 6, 0)');
+
+        ctx.fillStyle = castGrad;
+        ctx.scale(1, ry / rx);
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Layer 2: Deep Soft Grounded Contact Shadow directly under vessel base
+        // Anchors the heavy clay vessel solidly onto the tray surface
+        ctx.save();
+        const contactR = baseR + Math.max(9, baseR * 0.14);
+        const contactGrad = ctx.createRadialGradient(bx + 1.5, by + 2.5, baseR * 0.78, bx + 1.5, by + 2.5, contactR);
+        contactGrad.addColorStop(0, 'rgba(12, 7, 4, 0.66)');
+        contactGrad.addColorStop(0.62, 'rgba(14, 8, 4, 0.42)');
+        contactGrad.addColorStop(0.85, 'rgba(16, 10, 5, 0.16)');
+        contactGrad.addColorStop(1, 'rgba(16, 10, 5, 0)');
+        ctx.fillStyle = contactGrad;
+        ctx.beginPath();
+        ctx.arc(bx + 1.5, by + 2.5, contactR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawVesselSidewall(vessel, bx, by, rB, rx, ry, rR) {
+        const dx = rx - bx;
+        const dy = ry - by;
+        const d = Math.hypot(dx, dy);
+
+        ctx.save();
+        ctx.beginPath();
+
+        if (d <= Math.abs(rR - rB) + 0.5) {
+          // Pure top-down (concentric) or base enclosed by rim
+          traceOrganicCircle(rx, ry, Math.max(rR, rB), 0.75, vessel.id.length);
+        } else {
+          // External common tangents between Base(bx,by,rB) and Rim(rx,ry,rR)
+          const theta = Math.atan2(dy, dx);
+          const cosA = Math.max(-1, Math.min(1, (rB - rR) / d));
+          const alpha = Math.acos(cosA);
+
+          const a1 = theta + alpha;
+          const a2 = theta - alpha;
+
+          const b1x = bx + Math.cos(a1) * rB;
+          const b1y = by + Math.sin(a1) * rB;
+          const b2x = bx + Math.cos(a2) * rB;
+          const b2y = by + Math.sin(a2) * rB;
+
+          const r1x = rx + Math.cos(a1) * rR;
+          const r1y = ry + Math.sin(a1) * rR;
+          const r2x = rx + Math.cos(a2) * rR;
+          const r2y = ry + Math.sin(a2) * rR;
+
+          // Plump hand-molded clay belly curvature
+          const bulge = rR * vessel.curveBulge * Math.min(1, d / (rR * 0.36));
+          const mid1x = (b1x + r1x) * 0.5 + Math.cos(a1) * bulge;
+          const mid1y = (b1y + r1y) * 0.5 + Math.sin(a1) * bulge;
+          const mid2x = (b2x + r2x) * 0.5 + Math.cos(a2) * bulge;
+          const mid2y = (b2y + r2y) * 0.5 + Math.sin(a2) * bulge;
+
+          ctx.arc(bx, by, rB, a1, a2, false);
+          ctx.quadraticCurveTo(mid2x, mid2y, r2x, r2y);
+          ctx.arc(rx, ry, rR, a2, a1, false);
+          ctx.quadraticCurveTo(mid1x, mid1y, b1x, b1y);
+          ctx.closePath();
+        }
+
+        // Soft 3D Clay Diffuse Shading (warm top-left key light + bottom-right warm bounce)
+        const midX = (bx + rx) * 0.5;
+        const midY = (by + ry) * 0.5;
+        const span = rR * 1.12;
+        const bodyGrad = ctx.createLinearGradient(midX - span * 0.72, midY - span * 0.72, midX + span * 0.72, midY + span * 0.72);
+
+        if (vessel.id === 'bronze') {
+          // Calm warm-gold antique bronze clay (#B47B38 -> #5C3A14)
+          bodyGrad.addColorStop(0, '#DFB16A');
+          bodyGrad.addColorStop(0.26, '#B47B38');
+          bodyGrad.addColorStop(0.62, '#7D511E');
+          bodyGrad.addColorStop(0.88, '#5C3A14');
+          bodyGrad.addColorStop(1, '#754C1D'); // subtle warm bounce light
+        } else if (vessel.id === 'porcelain') {
+          // Warm creamy white & pastel sky-celadon dual-tone soft clay (#F8FAFC -> #CBD5E1)
+          bodyGrad.addColorStop(0, '#FFFFFF');
+          bodyGrad.addColorStop(0.32, '#F8FAFC');
+          bodyGrad.addColorStop(0.65, '#DCE7F2');
+          bodyGrad.addColorStop(0.90, '#CBD5E1');
+          bodyGrad.addColorStop(1, '#DCE5EE'); // soft studio bounce
+        } else {
+          // Warm handcrafted terracotta clay (#A0522D -> #6B3410)
+          bodyGrad.addColorStop(0, '#CC7D54');
+          bodyGrad.addColorStop(0.28, '#A0522D');
+          bodyGrad.addColorStop(0.68, '#7A3B17');
+          bodyGrad.addColorStop(0.90, '#6B3410');
+          bodyGrad.addColorStop(1, '#844420'); // warm clay bounce
+        }
+
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // Clip inside exterior clay body for depth shading, sculpted ribs & grain
+        ctx.clip();
+
+        // Dual-tone pastel sky-celadon lower body dip for 粉彩軟陶淺盞
+        if (vessel.id === 'porcelain' && d > 1) {
+          const dipGrad = ctx.createLinearGradient(rx, ry, bx, by);
+          dipGrad.addColorStop(0, 'rgba(248, 250, 252, 0)');
+          dipGrad.addColorStop(0.45, 'rgba(186, 214, 236, 0.28)');
+          dipGrad.addColorStop(1, 'rgba(148, 178, 206, 0.52)');
+          ctx.fillStyle = dipGrad;
+          ctx.fillRect(centerX - rR * 2, centerY - rR * 2, rR * 4, rR * 4);
+        }
+
+        // Soft vertical depth AO gradient (darker where curved belly meets tray)
+        if (d > 1) {
+          const depthGrad = ctx.createLinearGradient(rx, ry, bx, by);
+          depthGrad.addColorStop(0, 'rgba(255, 250, 240, 0.12)');
+          depthGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0.02)');
+          depthGrad.addColorStop(0.85, 'rgba(28, 15, 6, 0.20)');
+          depthGrad.addColorStop(1, 'rgba(20, 10, 4, 0.42)');
+          ctx.fillStyle = depthGrad;
+          ctx.fillRect(centerX - rR * 2, centerY - rR * 2, rR * 4, rR * 4);
+
+          // Tactile hand-sculpted 3D concentric ridges along exposed sidewall
+          if (vessel.id === 'bronze') {
+            // Distinct 3D hand-sculpted concentric convex/concave clay ribs on 古銅釉陶深鉢
+            const ribs = 7;
+            for (let i = 1; i < ribs; i++) {
+              const t = i / ribs;
+              const cx = bx + dx * t;
+              const cy = by + dy * t;
+              const cr = rB + (rR - rB) * t + Math.sin(t * Math.PI) * rR * vessel.curveBulge * 0.48;
+
+              // Lower recessed groove shadow
+              ctx.beginPath();
+              ctx.arc(cx - dx * 0.02, cy - dy * 0.02, cr, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(38, 18, 4, 0.34)';
+              ctx.lineWidth = 2.6;
+              ctx.stroke();
+
+              // Upper raised clay ridge highlight
+              ctx.beginPath();
+              ctx.arc(cx + dx * 0.015, cy + dy * 0.015, cr, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(255, 224, 165, 0.24)';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            }
+          } else if (vessel.id === 'pottery') {
+            // Soft wheel-thrown terracotta undulations
+            const ribs = 6;
+            for (let i = 1; i < ribs; i++) {
+              const t = i / ribs;
+              const cx = bx + dx * t;
+              const cy = by + dy * t;
+              const cr = rB + (rR - rB) * t + Math.sin(t * Math.PI) * rR * vessel.curveBulge * 0.45;
+              ctx.beginPath();
+              ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+              ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 228, 200, 0.12)' : 'rgba(54, 22, 6, 0.16)';
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Soft diffused clay specular pillow on upper-left outer belly
+        const pillowGrad = ctx.createRadialGradient(
+          midX - rR * 0.42, midY - rR * 0.42, rR * 0.05,
+          midX - rR * 0.42, midY - rR * 0.42, rR * 0.65
+        );
+        pillowGrad.addColorStop(0, vessel.id === 'porcelain' ? 'rgba(255, 255, 255, 0.42)' : 'rgba(255, 240, 220, 0.22)');
+        pillowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = pillowGrad;
+        ctx.fillRect(centerX - rR * 2, centerY - rR * 2, rR * 4, rR * 4);
+
+        // Overlay offscreen procedural clay grain texture (locked to vessel coordinates)
+        const grain = getClayPattern(vessel.id);
+        if (grain) {
+          ctx.save();
+          ctx.translate(midX, midY);
+          ctx.fillStyle = grain;
+          ctx.fillRect(-rR * 2, -rR * 2, rR * 4, rR * 4);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawVesselInteriorAndWater(vessel, bx, by, rB, rx, ry, rR, timeSec) {
+        const rimPx = getRimThicknessPx(vessel, rR);
+        const innerR = Math.max(12, rR - rimPx);
+        const innerBaseR = Math.max(8, rB - rimPx * 0.85);
+
+        ctx.save();
+        // Clip strictly to the inner opening of the thick clay rim
+        ctx.beginPath();
+        traceOrganicCircle(rx, ry, innerR, 0.55, vessel.id.length + 1);
+        ctx.clip();
+
+        // 1. Soft Clay Interior Cavity Shading (lit on bottom-right inner wall, shaded on top-left)
+        const cavGrad = ctx.createRadialGradient(
+          bx + innerR * 0.24, by + innerR * 0.24, innerBaseR * 0.12,
+          rx, ry, innerR * 1.05
+        );
+        if (vessel.id === 'porcelain') {
+          cavGrad.addColorStop(0, '#DCE6F0');
+          cavGrad.addColorStop(0.55, '#EEF4F9');
+          cavGrad.addColorStop(0.86, '#CFDCE8');
+          cavGrad.addColorStop(1, '#AABCCC');
+        } else if (vessel.id === 'bronze') {
+          cavGrad.addColorStop(0, '#5A3812');
+          cavGrad.addColorStop(0.52, '#8F5E24');
+          cavGrad.addColorStop(0.85, '#6B4417');
+          cavGrad.addColorStop(1, '#3B2309');
+        } else {
+          cavGrad.addColorStop(0, '#642F12');
+          cavGrad.addColorStop(0.55, '#964B27');
+          cavGrad.addColorStop(0.86, '#753819');
+          cavGrad.addColorStop(1, '#4A210B');
+        }
+        ctx.fillStyle = cavGrad;
+        ctx.fillRect(rx - innerR - 4, ry - innerR - 4, (innerR + 4) * 2, (innerR + 4) * 2);
+
+        // Overlay procedural clay grain on inner cavity wall (locked to vessel coordinates)
+        const grain = getClayPattern(vessel.id);
+        if (grain) {
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.fillStyle = grain;
+          ctx.fillRect(-innerR - 4, -innerR - 4, (innerR + 4) * 2, (innerR + 4) * 2);
+          ctx.restore();
+        }
+
+        // Subtle inner clay turning rings showing bowl depth
+        for (let i = 1; i <= 3; i++) {
+          const t = i / 4;
+          const ix = bx + (rx - bx) * t;
+          const iy = by + (ry - by) * t;
+          const ir = innerBaseR + (innerR - innerBaseR) * t;
+          ctx.beginPath();
+          ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+          ctx.strokeStyle = vessel.id === 'porcelain'
+            ? 'rgba(130, 152, 175, 0.14)'
+            : 'rgba(30, 12, 4, 0.11)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+
+        // 2. Water Surface geometry (height depends on waterLevel)
+        const waterFrac = Math.max(0.05, Math.min(1, state.waterLevel / 100));
+        const baseWaterX = bx + (rx - bx) * waterFrac;
+        const baseWaterY = by + (ry - by) * waterFrac;
+        const restWaterR = innerBaseR + (innerR - innerBaseR) * (0.28 + waterFrac * 0.72);
+
+        const sloshShiftX = state.sloshX * innerR * 0.42;
+        const sloshShiftY = state.sloshY * innerR * 0.42;
+        const wx = baseWaterX + sloshShiftX;
+        const wy = baseWaterY + sloshShiftY;
+
+        const sloshMag = Math.hypot(state.sloshX, state.sloshY);
+        const sloshAng = Math.atan2(state.sloshY, state.sloshX);
+        const deform = 1 + Math.min(0.11, sloshMag * 0.08);
+
+        // 3. Waterline Ambient Occlusion (soft dark shadow ring where liquid meets clay wall)
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(sloshAng);
+        ctx.scale(deform, 1 / Math.sqrt(deform));
+
+        const aoPad = Math.max(5, restWaterR * 0.065);
+        const aoGrad = ctx.createRadialGradient(0, 0, restWaterR * 0.84, 0, 0, restWaterR + aoPad);
+        aoGrad.addColorStop(0, 'rgba(18, 12, 8, 0)');
+        aoGrad.addColorStop(0.68, 'rgba(18, 12, 8, 0.24)');
+        aoGrad.addColorStop(1, 'rgba(18, 12, 8, 0)');
+        ctx.fillStyle = aoGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, restWaterR + aoPad, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. Translucent Jelly / Clear Tea Liquid Body
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, restWaterR, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Subtle refracted inner bowl depth visible through translucent liquid
+        const depthFloor = ctx.createRadialGradient(
+          -sloshShiftX * 0.3, -sloshShiftY * 0.3, restWaterR * 0.06,
+          0, 0, restWaterR
+        );
+        depthFloor.addColorStop(0, 'rgba(15, 22, 18, 0.16)');
+        depthFloor.addColorStop(0.7, 'rgba(15, 22, 18, 0.04)');
+        depthFloor.addColorStop(1, 'rgba(255, 255, 255, 0.06)');
+
+        // Luminous translucent tea / spring water gradient
+        const wGrad = ctx.createRadialGradient(
+          -restWaterR * 0.22, -restWaterR * 0.22, restWaterR * 0.06,
+          0, 0, restWaterR * 1.04
+        );
+        if (vessel.id === 'porcelain') {
+          // Clear crystal spring water (#93C5FD)
+          wGrad.addColorStop(0, 'rgba(224, 242, 254, 0.72)');
+          wGrad.addColorStop(0.45, 'rgba(147, 197, 253, 0.76)');
+          wGrad.addColorStop(0.84, 'rgba(96, 165, 250, 0.84)');
+          wGrad.addColorStop(1, 'rgba(59, 130, 246, 0.88)');
+        } else if (vessel.id === 'bronze') {
+          // Translucent amber oolong tea (#D97706)
+          wGrad.addColorStop(0, 'rgba(253, 211, 108, 0.74)');
+          wGrad.addColorStop(0.42, 'rgba(217, 119, 6, 0.82)');
+          wGrad.addColorStop(0.85, 'rgba(161, 72, 6, 0.88)');
+          wGrad.addColorStop(1, 'rgba(116, 46, 5, 0.92)');
+        } else {
+          // Translucent clear matcha green tea (#7FA087)
+          wGrad.addColorStop(0, 'rgba(190, 218, 196, 0.72)');
+          wGrad.addColorStop(0.45, 'rgba(127, 160, 135, 0.82)');
+          wGrad.addColorStop(0.86, 'rgba(84, 118, 92, 0.88)');
+          wGrad.addColorStop(1, 'rgba(56, 84, 63, 0.92)');
+        }
+        ctx.fillStyle = wGrad;
+        ctx.fillRect(-restWaterR, -restWaterR, restWaterR * 2, restWaterR * 2);
+
+        ctx.fillStyle = depthFloor;
+        ctx.fillRect(-restWaterR, -restWaterR, restWaterR * 2, restWaterR * 2);
+
+        // Internal warm subsurface / jelly caustic glow on light-transmitting bottom-right pool
+        const jellyGlow = ctx.createRadialGradient(
+          restWaterR * 0.24, restWaterR * 0.24, restWaterR * 0.04,
+          restWaterR * 0.24, restWaterR * 0.24, restWaterR * 0.62
+        );
+        jellyGlow.addColorStop(0, vessel.liquidGlow);
+        jellyGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = jellyGlow;
+        ctx.fillRect(-restWaterR, -restWaterR, restWaterR * 2, restWaterR * 2);
+
+        // 5. Soft Animated Caustic Light Curves inside liquid
+        const causticAlpha = vessel.id === 'porcelain' ? 0.30 : 0.20;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${causticAlpha})`;
+        ctx.lineWidth = 2.0;
+        for (let k = 0; k < 3; k++) {
+          const phase = timeSec * (1.15 + k * 0.32) + k * 2.1;
+          const cxOff = Math.sin(phase) * restWaterR * 0.20;
+          const cyOff = Math.cos(phase * 0.85) * restWaterR * 0.20;
+          ctx.beginPath();
+          ctx.ellipse(
+            cxOff,
+            cyOff,
+            restWaterR * (0.32 + k * 0.14),
+            restWaterR * (0.22 + k * 0.09),
+            phase * 0.3,
+            0,
+            Math.PI * 1.4
+          );
+          ctx.stroke();
+        }
+
+        // 6. Refractive Concentric Ripples (paired dark trough + bright crest edge)
+        for (let i = 0; i < state.ripples.length; i++) {
+          const rp = state.ripples[i];
+          const rad = rp.r * restWaterR;
+
+          // Refracted dark trough ring (offset slightly away from key light)
+          ctx.beginPath();
+          ctx.arc(1.2, 1.5, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(12, 28, 26, ${rp.alpha * 0.26})`;
+          ctx.lineWidth = rp.lineW + 0.8;
+          ctx.stroke();
+
+          // Luminous translucent crest ring
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.9, rp.alpha * 0.95)})`;
+          ctx.lineWidth = rp.lineW;
+          ctx.stroke();
+        }
+
+        // Ambient gentle slosh wave ring
+        if (state.sloshEnergy > 0.08) {
+          const pulseR = ((timeSec * 0.72) % 1) * restWaterR;
+          const a = Math.min(0.28, state.sloshEnergy * 0.22) * (1 - pulseR / restWaterR);
+          ctx.beginPath();
+          ctx.arc(1, 1.2, pulseR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(10, 22, 20, ${a * 0.45})`;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${a})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        // 7. Delicate Meniscus Surface-Tension Highlight Ring hugging liquid perimeter
+        ctx.beginPath();
+        ctx.arc(0, 0, restWaterR - 1.5, 0, Math.PI * 2);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, restWaterR - 1.2, -Math.PI * 0.92, Math.PI * 0.14);
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.74)';
+        ctx.stroke();
+
+        ctx.restore(); // end liquid clip
+        ctx.restore(); // end liquid transform
+
+        // 8. Soft Glossy Jelly Specular Reflection Pillows on Water Surface
+        const specX = wx - restWaterR * 0.30 - state.tiltX * 8;
+        const specY = wy - restWaterR * 0.30 - state.tiltY * 8;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(specX, specY, restWaterR * 0.24, restWaterR * 0.095, -0.74, 0, Math.PI * 2);
+        ctx.fillStyle = vessel.id === 'porcelain'
+          ? 'rgba(255, 255, 255, 0.62)'
+          : 'rgba(255, 253, 245, 0.42)';
+        ctx.fill();
+
+        // Secondary tiny specular catchlight dot
+        ctx.beginPath();
+        ctx.arc(specX + restWaterR * 0.24, specY - restWaterR * 0.14, restWaterR * 0.042, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+        ctx.fill();
+        ctx.restore();
+
+        // 9. Strong Soft Inner Rim Ambient Occlusion (thick clay rim casting depth shadow inward)
+        const innerAO = ctx.createRadialGradient(rx + 4, ry + 5, innerR * 0.74, rx, ry, innerR + 2);
+        innerAO.addColorStop(0, 'rgba(18, 10, 4, 0)');
+        innerAO.addColorStop(0.72, 'rgba(18, 10, 4, 0.08)');
+        innerAO.addColorStop(0.92, 'rgba(18, 10, 4, 0.26)');
+        innerAO.addColorStop(1, 'rgba(18, 10, 4, 0.44)');
+        ctx.fillStyle = innerAO;
+        ctx.fillRect(rx - innerR - 4, ry - innerR - 4, (innerR + 4) * 2, (innerR + 4) * 2);
+
+        ctx.restore(); // end inner rim clip
+      }
+
+      function drawVesselRim(vessel, rx, ry, rR) {
+        const rimPx = getRimThicknessPx(vessel, rR); // Plump 12px–18px tactile clay rim
+        const innerR = Math.max(12, rR - rimPx);
+        const midR = rR - rimPx * 0.5;
+
+        ctx.save();
+
+        // Layer 1: Soft under-rim drop shadow cast onto outer sidewall just below the lip
+        ctx.beginPath();
+        traceOrganicCircle(rx + 1.5, ry + 2.5, rR + 0.5, 0.75, vessel.id.length);
+        ctx.strokeStyle = 'rgba(28, 15, 6, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Layer 2: Clip to plump donut ring (outer organic contour minus inner organic contour)
+        ctx.save();
+        ctx.beginPath();
+        traceOrganicCircle(rx, ry, rR, 0.75, vessel.id.length);
+        traceOrganicCircle(rx, ry, innerR, 0.55, vessel.id.length + 1);
+        ctx.clip('evenodd');
+
+        // Directional clay lighting across the entire thick beveled rim
+        const rimBaseGrad = ctx.createLinearGradient(rx - rR, ry - rR, rx + rR, ry + rR);
+        rimBaseGrad.addColorStop(0, vessel.rimLight);
+        rimBaseGrad.addColorStop(0.38, vessel.rimMid);
+        rimBaseGrad.addColorStop(0.82, vessel.rimDark);
+        rimBaseGrad.addColorStop(1, vessel.rimMid); // subtle warm bounce
+        ctx.fillStyle = rimBaseGrad;
+        ctx.fillRect(rx - rR - 4, ry - rR - 4, (rR + 4) * 2, (rR + 4) * 2);
+
+        // Radial toroidal cross-section shading (gives rounded plump clay bevel thickness!)
+        const torusGrad = ctx.createRadialGradient(rx, ry, innerR, rx, ry, rR);
+        torusGrad.addColorStop(0, 'rgba(24, 12, 5, 0.34)');      // inner descending bevel shadow
+        torusGrad.addColorStop(0.24, 'rgba(255, 250, 240, 0.14)');
+        torusGrad.addColorStop(0.50, 'rgba(255, 255, 255, 0.22)'); // plump rounded crest
+        torusGrad.addColorStop(0.80, 'rgba(255, 245, 235, 0.05)');
+        torusGrad.addColorStop(1, 'rgba(24, 12, 5, 0.30)');      // outer rounded drop-off
+        ctx.fillStyle = torusGrad;
+        ctx.fillRect(rx - rR - 4, ry - rR - 4, (rR + 4) * 2, (rR + 4) * 2);
+
+        // Overlay procedural clay grain onto the sculpted rim (locked to rim coordinates)
+        const grain = getClayPattern(vessel.id);
+        if (grain) {
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.fillStyle = grain;
+          ctx.fillRect(-rR - 4, -rR - 4, (rR + 4) * 2, (rR + 4) * 2);
+          ctx.restore();
+        }
+
+        // Layer 3: Soft plush top-left highlight crescent along the rounded clay crest
+        ctx.beginPath();
+        ctx.arc(rx, ry, midR, -Math.PI * 0.90, Math.PI * 0.14);
+        ctx.lineWidth = rimPx * 0.36;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = vessel.id === 'porcelain'
+          ? 'rgba(255, 255, 255, 0.82)'   // frosted sugar-glaze highlight
+          : vessel.id === 'bronze'
+            ? 'rgba(255, 232, 178, 0.44)' // warm bronze satin sheen
+            : 'rgba(255, 236, 215, 0.34)'; // soft terracotta matte sheen
+        ctx.stroke();
+
+        // Subtle secondary specular catchlight on inner bottom-right rim slope
+        ctx.beginPath();
+        ctx.arc(rx, ry, innerR + rimPx * 0.22, Math.PI * 0.10, Math.PI * 0.48);
+        ctx.lineWidth = rimPx * 0.18;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = vessel.id === 'porcelain'
+          ? 'rgba(255, 255, 255, 0.46)'
+          : 'rgba(255, 238, 215, 0.20)';
+        ctx.stroke();
+
+        ctx.restore(); // end rim ring clip
+        ctx.restore();
+      }
+
+      function drawDroplets() {
+        if (state.droplets.length === 0) return;
+        ctx.save();
+        for (let i = 0; i < state.droplets.length; i++) {
+          const d = state.droplets[i];
+          const scale = 1 + d.z * 0.016;
+          const r = d.size * scale * 1.18;
+          const dx = d.x;
+          const dy = d.y - d.z * 0.35;
+
+          // Soft shadow on tray surface below
+          ctx.fillStyle = 'rgba(20, 14, 10, 0.22)';
+          ctx.beginPath();
+          ctx.ellipse(d.x + d.z * 0.18, d.y + d.z * 0.24, r * 0.9, r * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Plump 3D translucent water bead body
+          const beadGrad = ctx.createRadialGradient(
+            dx - r * 0.28, dy - r * 0.28, r * 0.08,
+            dx, dy, r
+          );
+          beadGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+          beadGrad.addColorStop(0.35, d.color);
+          beadGrad.addColorStop(0.82, d.color);
+          beadGrad.addColorStop(1, 'rgba(24, 38, 42, 0.55)');
+
+          ctx.fillStyle = beadGrad;
+          ctx.beginPath();
+          ctx.arc(dx, dy, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Internal caustic glow at bottom-right of droplet
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.beginPath();
+          ctx.arc(dx + r * 0.26, dy + r * 0.28, r * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp specular highlight dot at top-left
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.beginPath();
+          ctx.arc(dx - r * 0.32, dy - r * 0.32, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      /* =========================================================
+       * 9. UI BINDINGS & GAME FLOW
+       * ========================================================= */
+      const el = {
+        btnVibrate: document.getElementById('btnVibrate'),
+        vibrateLabel: document.getElementById('vibrateLabel'),
+        btnSound: document.getElementById('btnSound'),
+        soundLabel: document.getElementById('soundLabel'),
+        btnBackMenu: document.getElementById('btnBackMenu'),
+
+        startHeader: document.getElementById('startHeader'),
+        previewHint: document.getElementById('previewHint'),
+        startPanel: document.getElementById('startPanel'),
+        menuCopyright: document.getElementById('menuCopyright'),
+
+        vesselGroup: document.getElementById('vesselGroup'),
+        trayGroup: document.getElementById('trayGroup'),
+        diffGroup: document.getElementById('diffGroup'),
+        modeGroup: document.getElementById('modeGroup'),
+        targetStepsRow: document.getElementById('targetStepsRow'),
+        targetStepsGroup: document.getElementById('targetStepsGroup'),
+        endlessRecordRow: document.getElementById('endlessRecordRow'),
+        recordDiffLabel: document.getElementById('recordDiffLabel'),
+        recordBestVal: document.getElementById('recordBestVal'),
+
+        btnSensorAuth: document.getElementById('btnSensorAuth'),
+        btnStart: document.getElementById('btnStart'),
+
+        gameHud: document.getElementById('gameHud'),
+        hudWaterText: document.getElementById('hudWaterText'),
+        hudWaterBar: document.getElementById('hudWaterBar'),
+        hudWaterFailMark: document.getElementById('hudWaterFailMark'),
+        hudModeA: document.getElementById('hudModeA'),
+        hudStepProgressText: document.getElementById('hudStepProgressText'),
+        hudStepBar: document.getElementById('hudStepBar'),
+        hudModeB: document.getElementById('hudModeB'),
+        hudEnvBadge: document.getElementById('hudEnvBadge'),
+        hudEndlessSteps: document.getElementById('hudEndlessSteps'),
+        hudEndlessTime: document.getElementById('hudEndlessTime'),
+        hudEndlessBest: document.getElementById('hudEndlessBest'),
+
+        gameFooter: document.getElementById('gameFooter'),
+        btnCalibrate: document.getElementById('btnCalibrate'),
+        btnSimStep: document.getElementById('btnSimStep'),
+        controlHint: document.getElementById('controlHint'),
+
+        resultModal: document.getElementById('resultModal'),
+        modalBadge: document.getElementById('modalBadge'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalStars: document.getElementById('modalStars'),
+        modalDesc: document.getElementById('modalDesc'),
+        stat1Label: document.getElementById('stat1Label'),
+        stat1Val: document.getElementById('stat1Val'),
+        stat2Label: document.getElementById('stat2Label'),
+        stat2Val: document.getElementById('stat2Val'),
+        btnModalMenu: document.getElementById('btnModalMenu'),
+        btnModalRetry: document.getElementById('btnModalRetry')
+      };
+
+      function updateToolbarUI() {
+        el.vibrateLabel.textContent = state.vibrateEnabled ? '震動：開' : '震動：關';
+        el.btnVibrate.classList.toggle('off', !state.vibrateEnabled);
+
+        el.soundLabel.textContent = audioEngine.enabled ? '音效：開' : '音效：關';
+        el.btnSound.classList.toggle('off', !audioEngine.enabled);
+      }
+
+      function updateSensorButtonUI(forceGranted = false) {
+        if (state.sensorActive || forceGranted) {
+          el.btnSensorAuth.textContent = '感應器已就緒';
+          el.btnSensorAuth.classList.add('granted');
+        }
+      }
+
+      function updateRecordDisplay() {
+        const diff = DIFFICULTIES[state.diffId];
+        const best = getEndlessBest(state.diffId);
+        el.recordDiffLabel.textContent = `${diff.name}難度 個人最高紀錄`;
+        el.recordBestVal.textContent = `${best} 步`;
+      }
+
+      function formatTime(sec) {
+        const s = Math.floor(sec);
+        const mm = String(Math.floor(s / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        return `${mm}:${ss}`;
+      }
+
+      function updateHUD() {
+        const diff = DIFFICULTIES[state.diffId];
+        const pct = Math.max(0, Math.round(state.waterLevel));
+        el.hudWaterText.textContent = `${pct}%`;
+        el.hudWaterBar.style.width = `${pct}%`;
+        el.hudWaterFailMark.style.left = `${diff.fail}%`;
+
+        const nearDanger = state.waterLevel <= diff.fail + 10;
+        el.hudWaterText.classList.toggle('danger', nearDanger);
+        el.hudWaterBar.classList.toggle('water-low', nearDanger);
+
+        if (state.mode === 'steps') {
+          el.hudStepProgressText.textContent = `已完成 ${state.steps} / ${state.targetSteps} 步`;
+          const p = Math.min(100, (state.steps / state.targetSteps) * 100);
+          el.hudStepBar.style.width = `${p}%`;
+        } else {
+          el.hudEndlessSteps.textContent = String(state.steps);
+          el.hudEndlessTime.textContent = formatTime(state.elapsedSec);
+          el.hudEndlessBest.textContent = String(Math.max(state.steps, getEndlessBest(state.diffId)));
+
+          const d = state.disturbanceLevel;
+          el.hudEnvBadge.textContent = d < 0.2 ? '靜風' : d < 0.48 ? '微風拂面' : d < 0.78 ? '石階微震' : '山風漸起';
+        }
+      }
+
+      function setSegmentedActive(container, attr, value) {
+        container.querySelectorAll('.seg-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset[attr] === String(value));
+        });
+      }
+
+      function startGame() {
+        audioEngine.ensureContext();
+        const diff = DIFFICULTIES[state.diffId];
+
+        state.screen = 'playing';
+        state.waterLevel = diff.initial;
+        state.steps = 0;
+        state.elapsedSec = 0;
+        state.totalSpilled = 0;
+        state.disturbanceLevel = 0;
+        state.tremorTimer = 2.5;
+        state.sloshX = 0;
+        state.sloshY = 0;
+        state.sloshVx = 0;
+        state.sloshVy = 0;
+        state.sloshEnergy = 0;
+        state.ripples = [];
+        state.droplets = [];
+        state.stains = [];
+        state.shakeAmp = 0;
+        state.shakeX = 0;
+        state.shakeY = 0;
+
+        if (state.sensorActive) {
+          calibrateLevel();
+        }
+
+        // Toggle UI layers
+        el.startHeader.classList.add('hidden');
+        el.previewHint.classList.add('hidden');
+        el.startPanel.classList.add('hidden');
+        el.menuCopyright.classList.add('hidden');
+        el.resultModal.classList.remove('show');
+
+        el.gameHud.classList.remove('hidden');
+        el.gameFooter.classList.remove('hidden');
+        el.btnBackMenu.classList.remove('hidden-inline');
+
+        el.hudModeA.classList.toggle('hidden-inline', state.mode !== 'steps');
+        el.hudModeB.classList.toggle('hidden-inline', state.mode !== 'endless');
+
+        updateHUD();
+      }
+
+      function returnToMenu() {
+        const diff = DIFFICULTIES[state.diffId];
+        state.screen = 'menu';
+        state.waterLevel = diff.initial;
+        state.stains = [];
+        state.droplets = [];
+        state.ripples = [];
+        state.shakeAmp = 0;
+        state.shakeX = 0;
+        state.shakeY = 0;
+
+        el.resultModal.classList.remove('show');
+        el.gameHud.classList.add('hidden');
+        el.gameFooter.classList.add('hidden');
+        el.btnBackMenu.classList.add('hidden-inline');
+
+        el.startHeader.classList.remove('hidden');
+        el.previewHint.classList.remove('hidden');
+        el.startPanel.classList.remove('hidden');
+        el.menuCopyright.classList.remove('hidden');
+
+        updateRecordDisplay();
+      }
+
+      function endGame(isVictory) {
+        state.screen = 'ended';
+        const diff = DIFFICULTIES[state.diffId];
+        const vessel = VESSELS[state.vesselId];
+
+        if (state.mode === 'steps') {
+          el.modalBadge.textContent = `奉茶闖關・${diff.name}・${vessel.name}`;
+          if (isVictory) {
+            audioEngine.playSingingBowl();
+            const retainedRatio = (state.waterLevel - diff.fail) / Math.max(1, diff.initial - diff.fail);
+            const stars = retainedRatio >= 0.85 ? 3 : retainedRatio >= 0.45 ? 2 : 1;
+            el.modalTitle.textContent = stars === 3 ? '三星圓滿' : stars === 2 ? '穩健奉茶' : '平安送達';
+            el.modalStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+            el.modalDesc.textContent = stars === 3
+              ? '心如止水，步伐沉穩，茶湯幾乎未曾溢濺。'
+              : stars === 2
+                ? '舉止從容，順利將這盞好茶安穩奉上。'
+                : '雖略有波瀾，仍守住了茶湯底線完成奉茶。';
+          } else {
+            el.modalTitle.textContent = '茶湯溢盡';
+            el.modalStars.textContent = '☆☆☆';
+            el.modalDesc.textContent = `水量已低於${diff.name}難度的 ${diff.fail}% 底線，靜心調整呼吸再試一次。`;
+          }
+
+          el.stat1Label.textContent = '完成步數';
+          el.stat1Val.textContent = `${state.steps} / ${state.targetSteps} 步`;
+          el.stat2Label.textContent = '剩餘水量';
+          el.stat2Val.textContent = `${Math.round(state.waterLevel)}%`;
+        } else {
+          // Endless Mode
+          const prevBest = getEndlessBest(state.diffId);
+          const isNewBest = state.steps > prevBest;
+          if (isNewBest) {
+            setEndlessBest(state.diffId, state.steps);
+            audioEngine.playSingingBowl();
+          }
+          const bestNow = Math.max(prevBest, state.steps);
+
+          el.modalBadge.textContent = `無盡定力・${diff.name}・${vessel.name}`;
+          el.modalTitle.textContent = isNewBest ? '刷新定力紀錄' : '定力修習結束';
+          el.modalStars.textContent = isNewBest ? '✦ 新紀錄 ✦' : `最佳 ${bestNow} 步`;
+          el.modalDesc.textContent = `本次共堅持 ${formatTime(state.elapsedSec)}，在微風與微震干擾下走出了 ${state.steps} 步。`;
+
+          el.stat1Label.textContent = '累計步數';
+          el.stat1Val.textContent = `${state.steps} 步`;
+          el.stat2Label.textContent = '堅持時間';
+          el.stat2Val.textContent = formatTime(state.elapsedSec);
+        }
+
+        el.resultModal.classList.add('show');
+      }
+
+      /* Event Listeners for UI Controls */
+      el.btnVibrate.addEventListener('click', () => {
+        state.vibrateEnabled = !state.vibrateEnabled;
+        saveBool(STORAGE_KEYS.vibrate, state.vibrateEnabled);
+        if (!state.vibrateEnabled) {
+          state.shakeAmp = 0;
+          state.shakeX = 0;
+          state.shakeY = 0;
+        } else {
+          try {
+            if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(35);
+          } catch {}
+        }
+        updateToolbarUI();
+      });
+
+      el.btnSound.addEventListener('click', () => {
+        audioEngine.enabled = !audioEngine.enabled;
+        saveBool(STORAGE_KEYS.sound, audioEngine.enabled);
+        if (audioEngine.enabled) audioEngine.ensureContext();
+        updateToolbarUI();
+      });
+
+      el.btnBackMenu.addEventListener('click', returnToMenu);
+
+      /* Fullscreen Toggle & Dynamic Inline PWA Manifest */
+      const btnFullscreen = document.getElementById('btnFullscreen');
+      const fsIconEnter = document.getElementById('fsIconEnter');
+      const fsIconExit = document.getElementById('fsIconExit');
+      const fsToast = document.getElementById('fsToast');
+      let fsToastTimer = null;
+
+      function showFsToast(msg) {
+        fsToast.textContent = msg;
+        fsToast.classList.add('show');
+        clearTimeout(fsToastTimer);
+        fsToastTimer = setTimeout(() => fsToast.classList.remove('show'), 2800);
+      }
+
+      function isFullscreenActive() {
+        return Boolean(
+          document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.msFullscreenElement
+        );
+      }
+
+      function updateFullscreenUI() {
+        const active = isFullscreenActive();
+        btnFullscreen.classList.toggle('fs-active', active);
+        btnFullscreen.title = active ? '退出全螢幕' : '全螢幕';
+        btnFullscreen.setAttribute('aria-label', active ? '退出全螢幕' : '切換全螢幕');
+        fsIconEnter.classList.toggle('hidden-inline', active);
+        fsIconExit.classList.toggle('hidden-inline', !active);
+        // Immediately lock geometric center after viewport height changes
+        setTimeout(resizeCanvas, 60);
+      }
+
+      async function toggleFullscreen() {
+        const docEl = document.documentElement;
+        try {
+          if (!isFullscreenActive()) {
+            const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+            if (req) {
+              const res = req.call(docEl, { navigationUI: 'hide' });
+              if (res && typeof res.then === 'function') await res;
+            } else {
+              showFsToast('此瀏覽器不支援網頁全螢幕，請點選「分享 → 加入主畫面」以無邊框模式遊玩。');
+            }
+          } else {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+            if (exit) {
+              const res = exit.call(document);
+              if (res && typeof res.then === 'function') await res;
+            }
+          }
+        } catch {
+          showFsToast('無法切換全螢幕，可將網頁「加入主畫面」以無邊框啟動。');
+        }
+        updateFullscreenUI();
+      }
+
+      btnFullscreen.addEventListener('click', toggleFullscreen);
+      document.addEventListener('fullscreenchange', updateFullscreenUI);
+      document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+
+      // Prevent accidental pull-to-refresh / rubber-band scroll outside start panel
+      document.addEventListener('touchmove', (e) => {
+        if (!e.target.closest('.start-panel')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // Dynamically generate & mount inline manifest.json + app icon (single-file PWA)
+      function mountInlineManifest() {
+        try {
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 192;
+          iconCanvas.height = 192;
+          const ig = iconCanvas.getContext('2d');
+          ig.fillStyle = '#F4F1EA';
+          ig.fillRect(0, 0, 192, 192);
+          ig.beginPath();
+          ig.arc(96, 96, 76, 0, Math.PI * 2);
+          ig.fillStyle = '#3E2F26';
+          ig.fill();
+          ig.beginPath();
+          ig.arc(96, 96, 52, 0, Math.PI * 2);
+          ig.fillStyle = '#A0522D';
+          ig.fill();
+          ig.beginPath();
+          ig.arc(96, 96, 38, 0, Math.PI * 2);
+          ig.fillStyle = '#7FA087';
+          ig.fill();
+          const iconUrl = iconCanvas.toDataURL('image/png');
+
+          const touchIcon = document.createElement('link');
+          touchIcon.rel = 'apple-touch-icon';
+          touchIcon.href = iconUrl;
+          document.head.appendChild(touchIcon);
+
+          const manifestObj = {
+            name: '奉茶・靜心｜端水平衡小遊戲',
+            short_name: '奉茶・靜心',
+            start_url: '.',
+            display: 'fullscreen',
+            display_override: ['fullscreen', 'standalone'],
+            orientation: 'portrait',
+            background_color: '#F4F1EA',
+            theme_color: '#F4F1EA',
+            icons: [
+              { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }
+            ]
+          };
+
+          const jsonStr = JSON.stringify(manifestObj);
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          try {
+            const blob = new Blob([jsonStr], { type: 'application/manifest+json' });
+            link.href = URL.createObjectURL(blob);
+          } catch {
+            link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(jsonStr);
+          }
+          document.head.appendChild(link);
+        } catch {}
+      }
+
+      mountInlineManifest();
+
+      el.vesselGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.vesselId = btn.dataset.vessel;
+        setSegmentedActive(el.vesselGroup, 'vessel', state.vesselId);
+        // Gentle ripple feedback on switch
+        state.ripples.push({ r: 0.08, maxR: 0.9, alpha: 0.35, speed: 0.7, lineW: 1.4 });
+      });
+
+      el.trayGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.trayId = btn.dataset.tray;
+        setSegmentedActive(el.trayGroup, 'tray', state.trayId);
+        state.stains = [];
+      });
+
+      el.diffGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.diffId = btn.dataset.diff;
+        state.waterLevel = DIFFICULTIES[state.diffId].initial;
+        setSegmentedActive(el.diffGroup, 'diff', state.diffId);
+        updateRecordDisplay();
+      });
+
+      el.modeGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.mode = btn.dataset.mode;
+        setSegmentedActive(el.modeGroup, 'mode', state.mode);
+        el.targetStepsRow.classList.toggle('hidden-inline', state.mode !== 'steps');
+        el.endlessRecordRow.classList.toggle('hidden-inline', state.mode !== 'endless');
+        updateRecordDisplay();
+      });
+
+      el.targetStepsGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.targetSteps = parseInt(btn.dataset.steps, 10);
+        setSegmentedActive(el.targetStepsGroup, 'steps', state.targetSteps);
+      });
+
+      el.btnSensorAuth.addEventListener('click', requestSensorPermissions);
+      el.btnStart.addEventListener('click', startGame);
+      el.btnCalibrate.addEventListener('click', () => {
+        calibrateLevel();
+        state.ripples.push({ r: 0.05, maxR: 0.85, alpha: 0.35, speed: 0.8, lineW: 1.2 });
+      });
+      el.btnSimStep.addEventListener('click', () => {
+        audioEngine.ensureContext();
+        triggerStep(1.0);
+      });
+      el.btnModalMenu.addEventListener('click', returnToMenu);
+      el.btnModalRetry.addEventListener('click', startGame);
+
+      /* =========================================================
+       * 10. INITIALIZATION & MAIN LOOP
+       * ========================================================= */
+      resizeCanvas();
+      buildWashiTexture();
+      buildTrayTextures();
+      buildClayTextures();
+      updateToolbarUI();
+      updateRecordDisplay();
+
+      // Auto-bind sensors on Android / browsers that don't require explicit iOS permission
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+        bindSensors();
+      }
+
+      let lastTs = performance.now();
+      let hudTick = 0;
+
+      function loop(ts) {
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        const timeSec = ts / 1000;
+
+        updatePhysics(dt, timeSec);
+        render(timeSec);
+
+        // Refresh HUD smoothly (~10fps for text/bars)
+        if (state.screen === 'playing') {
+          hudTick += dt;
+          if (hudTick >= 0.1) {
+            hudTick = 0;
+            updateHUD();
+          }
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
